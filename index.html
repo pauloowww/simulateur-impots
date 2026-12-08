@@ -5,15 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Simulateur d'impôt sur le revenu, niches fiscales et IFI. Le calcul se fait dans le navigateur, hors ligne, sans rien envoyer.">
 <title>Simulateur impôts</title>
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#07080a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icones/icone-192.png">
 <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Impôts">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <style>
 /* VOICE work : outil d'argent, clair et calme, à la manière des Réglages d'un iPhone
    IDEA un avis d'impôt refait à la main : un relevé qui se recalcule pendant qu'on bouge les curseurs
@@ -425,6 +424,7 @@ header.band .top p{animation-delay:.08s}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 @media (prefers-reduced-transparency:reduce){.btn,.chip,.sbar,body.cmp .scb{-webkit-backdrop-filter:none;backdrop-filter:none}.sbar,body.cmp .scb{background:var(--card)}}
 </style>
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
 <a class="skip" href="#app">Aller à la saisie</a>
@@ -1645,5 +1645,6 @@ if (horsCadre && 'serviceWorker' in navigator && /^https?:$/.test(location.proto
 }
 }
 </script>
+<script src="survol.js"></script>
 </body>
 </html>
