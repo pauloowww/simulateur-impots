@@ -13,6 +13,7 @@ Tout le calcul se fait dans le navigateur. Aucune donnée n'est envoyée : la sa
 - Ouvrir la page GitHub Pages de ce dépôt.
 - Sur iPhone : Safari, bouton Partager, « Sur l'écran d'accueil ». L'app s'ouvre ensuite en plein écran et marche sans réseau.
 - Sur ordinateur : bouton Imprimer de la page pour un PDF.
+- La saisie suit les 5 étapes du calcul : revenu brut global, revenu net imposable, impôt au barème, réductions d'impôt, crédits d'impôt et solde. Chaque étape rappelle les cases à ne pas oublier et se coche quand elles sont remplies.
 
 ## Fichiers
 

@@ -68,10 +68,6 @@ header.band{padding-top:max(clamp(20px,3vw,36px),env(safe-area-inset-top,0px))}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .app{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(330px,1fr);gap:28px;align-items:start;padding-top:8px}
 .side{position:sticky;top:12px;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:auto;display:grid;gap:20px;padding:4px 4px 12px;margin:-4px;scrollbar-width:thin}
-.tabs{display:flex;gap:2px;overflow-x:auto;background:var(--fill);border-radius:12px;padding:3px;margin-bottom:18px;scrollbar-width:none;width:max-content;max-width:100%}
-.tab{display:inline-flex;align-items:center;gap:7px;border:0;background:none;padding:8px 14px;min-height:44px;border-radius:9px;cursor:pointer;font-weight:600;font-size:15px;color:var(--mut);white-space:nowrap;flex:none;transition:background .15s,color .15s}
-.tab:hover{color:var(--ink)}
-.tab[aria-selected=true]{color:var(--ink);background:var(--segon);box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04)}
 .pnl[hidden]{display:none}
 .grp{border-radius:18px;padding:18px;margin-bottom:16px;background:var(--card);box-shadow:var(--shadow)}
 .grp>h3{display:flex;align-items:center;gap:8px;margin-bottom:12px}
@@ -175,11 +171,6 @@ header.band{padding-top:max(clamp(20px,3vw,36px),env(safe-area-inset-top,0px))}
 .cr.tot .bx i{background:var(--y);outline:2px solid var(--ink);outline-offset:-2px}
 .cr.tot{font-weight:700}
 .cr b{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
-.gz{display:grid;gap:6px}
-.gz .bar0{height:10px;border-radius:5px;background:var(--tr);overflow:hidden}
-.gz .bar0 i{display:block;height:100%;background:var(--ink);border-radius:5px;transition:width .2s}
-.gz.over .bar0 i{background:var(--warn)}
-.gz p{margin:0;font-size:14px}
 .line2{display:flex;justify-content:space-between;gap:12px;font-size:15px;border-top:1px solid var(--line);padding-top:10px}
 .line2 b{font-variant-numeric:tabular-nums;white-space:nowrap}
 .wrn{border-radius:12px;padding:10px 12px;background:color-mix(in srgb,var(--warn) 8%,var(--card));font-size:14px}
@@ -302,7 +293,136 @@ body>*:not(#print){display:none!important}
 #print table{width:100%;border-collapse:collapse;break-inside:avoid}#print td{border-bottom:1px solid #ccc;padding:3px 4px}#print td.n{text-align:right;white-space:nowrap}
 #print p,#print li{margin:0 0 4px}
 }
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* ---------- mouvement : jetons ---------- */
+:root{--ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.34,1.4,.64,1)}
+@supports (transition-timing-function:linear(0,1)){:root{--spring:linear(0,.009,.035 2.1%,.141,.281 6.7%,.723 12.9%,.938 16.7%,1.017,1.077 20.4%,1.121,1.149 24.3%,1.159,1.163 27%,1.154,1.129 32.8%,1.051 39.6%,1.017 43.1%,.991,.977 51%,.974 53.8%,.975 57.1%,.997 69.8%,1.003 76.9%,1)}}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+@keyframes pin{from{opacity:0;transform:translateX(calc(var(--dir,1) * 28px))}}
+@keyframes pop{0%{transform:scale(.6)}100%{transform:scale(1)}}
+@keyframes flash{0%,100%{box-shadow:var(--shadow)}25%{box-shadow:var(--shadow),0 0 0 4px color-mix(in srgb,var(--acc) 45%,transparent)}}
+@keyframes drift{0%{background-position:0% 30%}100%{background-position:100% 70%}}
+/* en-tête : halo qui dérive lentement */
+header.band{position:relative;isolation:isolate}
+header.band::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(38% 60% at 18% 40%,color-mix(in srgb,var(--y) 40%,transparent),transparent 70%),radial-gradient(34% 55% at 82% 55%,color-mix(in srgb,var(--acc) 20%,transparent),transparent 70%);background-size:160% 160%;animation:drift 18s ease-in-out infinite alternate;opacity:.9;-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)}
+header.band h1,header.band .top p{animation:rise .7s var(--ease) both}
+header.band .top p{animation-delay:.08s}
+.side>*{animation:rise .7s var(--ease) both}
+.side>*:nth-child(2){animation-delay:.08s}.side>*:nth-child(3){animation-delay:.16s}.side>*:nth-child(4){animation-delay:.24s}.side>*:nth-child(n+5){animation-delay:.3s}
+/* ---------- les étapes : barre du haut ---------- */
+.tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) 1px repeat(2,minmax(0,1fr));align-items:start;margin:0 0 20px;padding:4px 0 2px;overflow-x:auto;scrollbar-width:none;position:relative}
+.tabs::-webkit-scrollbar{display:none}
+.trail{display:none}
+.tsep{align-self:stretch;background:var(--line);margin:8px 0 18px}
+.tab{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;padding:4px 2px 6px;min-height:64px;cursor:pointer;color:var(--mut);font-size:13px;font-weight:600;border-radius:12px;transition:color .2s}
+.tdot{position:relative;z-index:1;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--fill);color:var(--mut);font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;transition:background .3s,color .3s,box-shadow .3s,transform .45s var(--spring)}
+.tdot svg{width:17px;height:17px}
+.tl{white-space:nowrap;line-height:1.2}
+.tab:hover{color:var(--ink)}
+.tab:hover .tdot{transform:translateY(-2px)}
+.tab[aria-selected=true]{color:var(--ink)}
+.tab[aria-selected=true] .tdot{background:var(--ink);color:var(--bg);box-shadow:0 0 0 5px color-mix(in srgb,var(--ink) 12%,transparent),0 6px 16px var(--sh2);animation:pop .55s var(--spring)}
+.tab.done .tdot{background:color-mix(in srgb,var(--ok) 16%,var(--card));color:var(--ok)}
+/* le fil entre deux étapes se remplit quand on avance */
+.stp5:not(#t-revenus)::before,.stp5:not(#t-revenus)::after{content:"";position:absolute;top:20px;left:calc(-50% + 22px);right:calc(50% + 22px);height:2px;border-radius:1px;background:var(--tr)}
+.stp5:not(#t-revenus)::after{background:var(--ink);transform:scaleX(0);transform-origin:left;transition:transform .5s var(--ease)}
+.stp5.done::after,.stp5[aria-selected=true]::after{transform:scaleX(1)}
+.tab.done::after{background:var(--ok)}
+.tab:focus-visible{outline-offset:-2px}
+/* ---------- panneaux : entrée glissée, enfants en cascade ---------- */
+.pnl.in{animation:pin .45s var(--ease) both}
+.pnl.in>*{animation:rise .55s var(--ease) both}
+.pnl.in>*:nth-child(2){animation-delay:.05s}.pnl.in>*:nth-child(3){animation-delay:.1s}.pnl.in>*:nth-child(4){animation-delay:.15s}.pnl.in>*:nth-child(5){animation-delay:.2s}.pnl.in>*:nth-child(n+6){animation-delay:.24s}
+/* en-tête d'étape */
+.sthd{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;border-radius:20px;padding:18px;margin-bottom:12px;background:linear-gradient(135deg,color-mix(in srgb,var(--y) 22%,var(--card)),var(--card) 60%);box-shadow:var(--shadow)}
+.sthn{display:grid;place-items:center;width:48px;height:48px;border-radius:14px;background:var(--ink);color:var(--bg);font-size:24px;font-weight:700;align-self:start}
+.stht small{font-weight:600;text-transform:uppercase;letter-spacing:.04em;font-size:12px}
+.stht h2{margin:2px 0 4px}
+.stht p{margin:0;color:var(--mut);font-size:14px;max-width:60ch}
+.sthv{text-align:right;align-self:start}
+.sthv b{display:block;font-size:26px;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sthv small{white-space:nowrap}
+/* « à ne pas oublier » */
+.ckw{border-radius:16px;background:var(--panel);padding:0 16px;margin-bottom:16px}
+.ckw>summary{cursor:pointer;display:flex;align-items:center;gap:8px;min-height:46px;font-weight:600;font-size:15px;list-style:none}
+.ckw>summary::-webkit-details-marker{display:none}
+.ckw>summary span{margin-left:auto;font-weight:600;font-size:13px;color:var(--mut)}
+.ckw>summary::after{content:"";margin:0 2px 4px 6px;width:8px;height:8px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(45deg);transition:transform .25s var(--ease);flex:none}
+.ckw[open]>summary::after{transform:rotate(-135deg);margin-bottom:0}
+.ck{list-style:none;margin:0;padding:0 0 14px;display:grid;gap:8px}
+.ck li{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.35}
+.tk{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--mut);font-size:12px;font-weight:700;font-style:italic;color:var(--mut);transition:background .3s,box-shadow .3s;margin-top:-1px}
+.tk svg{width:14px;height:14px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.tk path{stroke-dasharray:14;stroke-dashoffset:14;transition:stroke-dashoffset .35s var(--ease) .1s}
+.ck li.ok .tk{background:var(--ok);box-shadow:none}
+.ck li.ok .tk path{stroke-dashoffset:0}
+.ck li.ok>span:last-child{color:var(--mut)}
+.ck li.info .tk{box-shadow:none;background:var(--fill)}
+/* étape suivante */
+.nxt{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:8px 0 4px}
+.btn.go{background:var(--ink);color:var(--bg)}
+.btn.go:hover{background:color-mix(in srgb,var(--ink) 85%,var(--acc))}
+.btn.ghost{background:transparent}
+.btn.ghost:hover{background:var(--fill)}
+.xhint{display:flex;flex-wrap:wrap;gap:8px;margin:-4px 0 12px}
+/* ---------- jauges ---------- */
+.gz{display:grid;gap:8px}
+.gz .bar0,.qfg{display:flex;height:12px;border-radius:6px;background:var(--tr);overflow:hidden}
+.gz .bar0 i,.qfg i{display:block;height:100%;background:var(--ink);transition:width .6s var(--spring)}
+.gz .bar0 i.ovr,.qfg i.ovr{background:repeating-linear-gradient(45deg,var(--warn) 0 4px,color-mix(in srgb,var(--warn) 60%,transparent) 4px 8px)}
+.gz.over .bar0 i:first-child{background:var(--warn)}
+.gzl{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:14px}
+.gzl span:last-child{color:var(--mut)}
+/* ---------- étape 3 : le barème ---------- */
+.bxp>p{margin:0 0 10px}
+.bxr{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.bxr b{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.bxr.tot{font-weight:700;font-size:15px}
+.bxr.big b{font-size:24px;letter-spacing:-.03em}
+.bxp.warn{box-shadow:var(--shadow),inset 0 0 0 1.5px color-mix(in srgb,var(--warn) 40%,transparent)}
+.bxp .qfg{margin:4px 0 6px}
+.bxp .ex{margin:10px 0 0}
+.trs{display:grid;gap:8px;margin-bottom:10px}
+.tr{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) minmax(5em,max-content);gap:12px;align-items:center;font-size:14px;transition:opacity .3s}
+.tr:not(.on){opacity:.5}
+.trl{font-weight:700;font-variant-numeric:tabular-nums}
+.trl small{display:block;font-weight:500;font-size:12px;white-space:nowrap}
+.trb{height:10px;border-radius:5px;background:var(--tr);overflow:hidden}
+.trb i{display:block;height:100%;width:0;background:var(--ink);border-radius:5px;transition:width .7s var(--spring);transition-delay:calc(var(--i,0) * 70ms)}
+.tr.tmi .trb i{background:var(--acc)}
+.tr.tmi .trl{color:var(--acc)}
+.tr>b{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* ---------- colonne de droite : les 5 étapes ---------- */
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.steps li{position:relative}
+.steps li:not(:last-child)::after{content:"";position:absolute;left:23px;top:40px;bottom:-8px;width:2px;background:var(--tr);border-radius:1px}
+.steps button{display:grid;grid-template-columns:28px minmax(0,1fr) max-content;gap:12px;align-items:center;width:100%;border:0;background:none;text-align:left;padding:8px 10px;border-radius:14px;cursor:pointer;transition:background .25s}
+.steps button:hover{background:var(--fill)}
+.steps .sn{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--fill);font-size:13px;font-weight:700;transition:background .3s,color .3s,transform .45s var(--spring)}
+.steps .slb small{display:block;color:var(--ink);font-weight:600;font-size:14px}
+.steps .slb em{display:block;font-style:normal;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.steps b{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:16px}
+.steps li.cur button{background:var(--panel)}
+.steps li.cur .sn{background:var(--ink);color:var(--bg);transform:scale(1.08)}
+.steps li:last-child b{font-size:18px}
+/* ---------- petits mouvements ---------- */
+.cr .bx i{transition:left .55s var(--spring),width .55s var(--spring)}
+.cs .cr{animation:rise .5s var(--ease) both;animation-delay:calc(var(--i,0) * 45ms)}
+.nc{transition:box-shadow .25s,background .25s,transform .35s var(--spring)}
+.nc.flash{animation:flash 1.4s var(--ease)}
+@media (hover:hover) and (pointer:fine){
+.nc:hover{transform:translateY(-2px);box-shadow:var(--shadow),0 14px 34px var(--sh2)}
+.grp,.box,.rm{transition:box-shadow .3s}
+.btn.go:hover{transform:translateY(-1px)}
+}
+.slab b{transition:color .2s}
+@media (max-width:600px){
+.tabs{grid-template-columns:repeat(6,minmax(68px,1fr)) 1px repeat(2,minmax(68px,1fr));margin-left:-4px;margin-right:-4px}
+.sthd{grid-template-columns:auto minmax(0,1fr)}
+.sthv{grid-column:1/-1;text-align:left;display:flex;align-items:baseline;gap:10px}
+.sthn{width:40px;height:40px;font-size:20px}
+.tr{grid-template-columns:minmax(0,7.5em) minmax(0,1fr) max-content;gap:8px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 @media (prefers-reduced-transparency:reduce){.btn,.chip,.sbar,body.cmp .scb{-webkit-backdrop-filter:none;backdrop-filter:none}.sbar,body.cmp .scb{background:var(--card)}}
 </style>
 </head>
@@ -343,18 +463,14 @@ body>*:not(#print){display:none!important}
       <button type="button" class="chip" data-q="bareme" id="q-bareme">B = A au barème</button>
       <button type="button" class="chip" data-q="annee" id="q-annee">B = A, autre année</button>
     </div>
-    <div class="tabs" role="tablist" id="tabs"></div>
+    <nav class="tabs" role="tablist" id="tabs" aria-label="Étapes du calcul"></nav>
     <div class="pnl" id="p-foyer" role="tabpanel" aria-labelledby="t-foyer"></div>
     <div class="pnl" id="p-revenus" role="tabpanel" aria-labelledby="t-revenus" hidden></div>
+    <div class="pnl" id="p-charges" role="tabpanel" aria-labelledby="t-charges" hidden></div>
+    <div class="pnl" id="p-bareme" role="tabpanel" aria-labelledby="t-bareme" hidden></div>
+    <div class="pnl" id="p-reductions" role="tabpanel" aria-labelledby="t-reductions" hidden></div>
+    <div class="pnl" id="p-credits" role="tabpanel" aria-labelledby="t-credits" hidden></div>
     <div class="pnl" id="p-capitaux" role="tabpanel" aria-labelledby="t-capitaux" hidden></div>
-    <div class="pnl" id="p-niches" role="tabpanel" aria-labelledby="t-niches" hidden>
-      <div class="srch">
-        <label class="inp"><i data-lucide="search"></i><input id="q" type="search" placeholder="Chercher une niche, une case (7DB), un mot" aria-label="Chercher une niche"></label>
-        <button class="chip" id="onlyon" type="button" aria-pressed="false">Seulement celles remplies</button>
-      </div>
-      <div class="flt" id="cats" role="group" aria-label="Catégories"></div>
-      <div id="niches"></div>
-    </div>
     <div class="pnl" id="p-ifi" role="tabpanel" aria-labelledby="t-ifi" hidden></div>
   </section>
 
@@ -379,12 +495,8 @@ body>*:not(#print){display:none!important}
         <div><small>Parts</small><b id="k-parts">1</b></div>
         <div><small>Revenu imposable</small><b id="k-rni">0 €</b></div>
       </div>
+      <div><h3 style="margin-bottom:8px">Les 5 étapes du calcul</h3><ol class="steps" id="steps"></ol></div>
       <div><h3 style="margin-bottom:8px">Du brut au net</h3><div class="cs" id="casc"></div></div>
-      <div class="gz" id="gz">
-        <h3>Plafonnement global des niches</h3>
-        <div class="bar0"><i id="gz-i" style="width:0"></i></div>
-        <p id="gz-t"></p>
-      </div>
       <div class="line2"><span>Prélèvements sociaux (capital, foncier, meublés)</span><b id="r-ps">0 €</b></div>
       <div class="line2" style="border:0;padding-top:0"><span>Avance de 60 % versée en janvier</span><b id="r-av">0 €</b></div>
     </section>
@@ -478,20 +590,21 @@ const FOYER = [
     { p: 'foyer.enfantsLycee', l: 'Au lycée', t: 'n', k: '7EC' },
     { p: 'foyer.enfantsSup', l: 'Dans le supérieur', t: 'n', k: '7EF' }
   ]},
-  { h: 'Enfant majeur : rattaché ou seul ?', i: 'git-compare', out: 'ra-out', d: 'Compare deux façons de déclarer un enfant majeur : rattaché au foyer (il compte dans les enfants à charge, ses revenus vont dans la colonne « Personnes à charge » de l\'onglet Revenus), ou seul avec sa propre déclaration et une pension déduite par les parents. Le total des deux foyers est comparé.', f: [
+  { h: 'Enfant majeur : rattaché ou seul ?', i: 'git-compare', out: 'ra-out', d: 'Compare deux façons de déclarer un enfant majeur : rattaché au foyer (il compte dans les enfants à charge, ses revenus vont dans la colonne « Personne à charge 1 » de l\'étape 1), ou seul avec sa propre déclaration et une pension déduite par les parents. Le total des deux foyers est comparé.', f: [
     { p: 'rattachement.pension', l: 'Pension versée s\'il déclare seul (par an)', t: 'm', k: '6EL' },
     { p: 'rattachement.heberge', l: 'Il vit chez ses parents (hébergement et nourriture comptés au forfait)', t: 'c' },
     { p: 'rattachement.superieur', l: 'Il fait des études supérieures (compté dans 7EF)', t: 'c' }
   ]}
 ];
-const pers = (k, nom, cs) => ({ h: nom, i: 'briefcase', who: k, f: [
+const pers = (k, nom, cs, simple) => ({ h: nom, i: 'briefcase', who: k, d: simple ? 'Seulement s\'il a des salaires ou des pensions. Une activité indépendante d\'une personne à charge se saisit dans la colonne 1 (une seule colonne sur la 2042-C-PRO).' : '', f: [
   { p: `revenus.${k}.salaires`, l: 'Salaires nets imposables', t: 'm', k: cs[0] },
   { p: `revenus.${k}.heuresSup`, l: 'Heures sup exonérées', t: 'm', k: cs[1] },
   { p: `revenus.${k}.pensions`, l: 'Pensions et retraites', t: 'm', k: cs[2] },
   { p: `revenus.${k}.fraisReelsOption`, l: 'Option pour les frais réels', t: 'c' },
   { p: `revenus.${k}.fraisReels`, l: 'Frais réels', t: 'm', k: cs[3], iff: `revenus.${k}.fraisReelsOption` },
   { p: `revenus.${k}.apprenti`, l: 'Apprenti (salaire exonéré en partie)', t: 'c' },
-  { p: `revenus.${k}.etudiant`, l: 'Étudiant de moins de 26 ans (job)', t: 'c' },
+  { p: `revenus.${k}.etudiant`, l: 'Étudiant de moins de 26 ans (job)', t: 'c' }
+].concat(simple ? [] : [
   { t: 'sub', l: 'Activité indépendante (micro-entreprise, BNC)', i: 'store', d: 'Chiffre d\'affaires brut : le simulateur applique l\'abattement forfaitaire du régime micro. Cases de la 2042-C-PRO.', f: [
     { p: `revenus.${k}.microBicVente`, l: 'Micro-BIC, ventes de marchandises', t: 'm', k: cs[4] },
     { p: `revenus.${k}.microBicServices`, l: 'Micro-BIC, prestations de services', t: 'm', k: cs[5] },
@@ -501,11 +614,13 @@ const pers = (k, nom, cs) => ({ h: nom, i: 'briefcase', who: k, f: [
     { p: `revenus.${k}.bncDeficit`, l: 'BNC professionnel, déclaration contrôlée : déficit (2035)', t: 'm', k: cs[10] },
     { p: `revenus.${k}.versementLiberatoire`, l: `Versement libératoire (cases ${cs[8]})`, t: 'c' }
   ]}
-]});
+])});
 const REVENUS = [
   pers('d1', 'Déclarant 1', ['1AJ', '1GH', '1AS', '1AK', '5KO', '5KP', '5HQ', '5KU', '5TA 5TB 5TE', '5QC', '5QE']),
   pers('d2', 'Déclarant 2', ['1BJ', '1HH', '1BS', '1BK', '5LO', '5LP', '5IQ', '5LU', '5UA 5UB 5UE', '5RC', '5RE']),
-  pers('pac', 'Personnes à charge', ['1CJ', '1IH', '1CS', '1CK', '5MO', '5MP', '5JQ', '5MU', '5VA 5VB 5VE', '5SC', '5SE']),
+  pers('pac', 'Personne à charge 1', ['1CJ', '1IH', '1CS', '1CK', '5MO', '5MP', '5JQ', '5MU', '5VA 5VB 5VE', '5SC', '5SE']),
+  pers('pac2', 'Personne à charge 2', ['1DJ', '1JH', '1DS', '1DK'], true),
+  pers('pac3', 'Personne à charge 3', ['1EJ', '1KH', '1ES', '1EK'], true),
   { h: 'Location meublée (LMNP)', i: 'bed-double', d: 'Micro-BIC : recettes brutes, le simulateur applique l\'abattement. Réel : recettes, charges et amortissements de la liasse 2031 ; l\'amortissement ne peut pas créer de déficit, le surplus est reporté.', f: [
     { p: 'revenus.meubleRegime', l: 'Régime', t: 'sel', o: [['micro', 'Micro-BIC'], ['reel', 'Réel (liasse 2031)']] },
     { p: 'revenus.meubleClasse', l: 'Meublé longue durée ou tourisme classé, recettes', t: 'm', iff: 'revenus.meubleRegime=micro' },
@@ -525,16 +640,24 @@ const REVENUS = [
     { p: 'foncier.interets', l: 'Intérêts d\'emprunt', t: 'm', iff: 'foncier.regime=reel' },
     { p: 'foncier.deficitsAnterieurs', l: 'Déficits fonciers antérieurs', t: 'm', k: '4BD' },
     { p: 'foncier.renovationEnergetique', l: 'Travaux de rénovation énergétique (plafond 21 400 €)', t: 'c', iff: 'foncier.regime=reel' }
-  ]},
-  { h: 'Charges et plafonds', i: 'receipt', d: 'Plafond PER : recopie celui de ton avis d\'impôt (il inclut les reports des 3 années précédentes). Laissé vide, il est estimé sur tes revenus d\'activité, avec la case « aucun versement » de la carte PER.', f: [
+  ]}
+];
+const CHARGES = [
+  { h: 'Plafonds et déficits', i: 'receipt', d: 'Plafond PER : recopie celui de ton avis d\'impôt (il inclut les reports des 3 années précédentes). Laissé vide, il est estimé sur tes revenus d\'activité, avec la case « aucun versement » de la carte PER.', f: [
     { p: 'charges.plafondPer1', l: 'Plafond PER disponible, déclarant 1', t: 'm', nul: 1 },
     { p: 'charges.plafondPer2', l: 'Plafond PER disponible, déclarant 2', t: 'm', nul: 1, d2: 1 },
     { p: 'charges.perMutualisation', l: 'Mutualiser les plafonds PER du couple', t: 'c', k: '6QR', d2: 1 },
     { p: 'charges.deficitsGlobauxAnterieurs', l: 'Déficits globaux antérieurs', t: 'm' },
-    { p: 'revenus.deficitsBncNonProAnterieurs', l: 'Déficits BNC non professionnels des 6 années précédentes', t: 'm' },
+    { p: 'revenus.deficitsBncNonProAnterieurs', l: 'Déficits BNC non professionnels des 6 années précédentes', t: 'm' }
+  ]}
+];
+const EMPLOI = [
+  { h: 'Emploi à domicile : cas particuliers', i: 'house', d: 'Ces deux cases relèvent le plafond du crédit d\'impôt pour l\'emploi d\'un salarié à domicile (carte 7DB plus bas).', f: [
     { p: 'charges.emploiDomicile1reAnnee', l: 'Emploi à domicile, première année d\'emploi', t: 'c', k: '7DQ' },
     { p: 'charges.emploiDomicileInvalidite', l: 'Emploi à domicile, invalidité (plafond 20 000 €)', t: 'c', k: '7DG' }
-  ]},
+  ]}
+];
+const PASG = [
   { h: 'Prélèvement à la source', i: 'calendar-clock', out: 'pas-out', d: 'Pour connaître le solde de septembre : ce qui a déjà été prélevé dans l\'année (bulletins de paie, acomptes) et l\'avance reçue en janvier. Sans saisie, le simulateur donne seulement le taux du foyer.', f: [
     { p: 'pas.preleve', l: 'Total prélevé à la source sur l\'année', t: 'm' },
     { p: 'pas.avanceRecue', l: 'Avance reçue en janvier sur les réductions et crédits', t: 'm' }
@@ -590,7 +713,7 @@ const IFI = [
 ];
 
 /* ---------- état ---------- */
-const S = { d: null, ifi: null, tab: 'niches', cat: 'all', only: false, q: '', ex: false, cmp: false, cur: 'A', sc: { A: null, B: null }, nom: { A: 'Scénario A', B: 'Scénario B' } };
+const S = { d: null, ifi: null, tab: 'revenus', ex: false, cmp: false, cur: 'A', sc: { A: null, B: null }, nom: { A: 'Scénario A', B: 'Scénario B' } };
 const undo = [];
 let R = null, gains = {};
 /* S.d est toujours le scénario en cours de saisie ; l'autre attend dans S.sc */
@@ -641,7 +764,7 @@ function load() {
     S.cmp = !!s.cmp && !!S.sc.B; S.cur = S.cmp && s.cur === 'B' ? 'B' : 'A';
     Object.assign(S.nom, s.nom || {});
     S.d = S.sc[S.cur]; S.ifi = merge(emptyIfi(S.d.annee), s.ifi || {});
-    S.tab = s.tab || 'niches'; S.ex = !!s.ex;
+    S.tab = ANCIENS_ONGLETS[s.tab] || s.tab || 'revenus'; S.ex = !!s.ex;
   } else { S.d = S.sc.A = exemple('2025'); S.ifi = emptyIfi('2025'); S.ex = true; }
 }
 function snap(k) { k = k || S.cur; const j = JSON.stringify({ cur: k, d: scen(k), ifi: S.ifi }); if (undo[undo.length - 1] !== j) undo.push(j); if (undo.length > 60) undo.shift(); }
@@ -695,47 +818,164 @@ function perBox(n) {
   const i = n.id === 'per2' ? 2 : 1, p = 'charges.perReport' + i, id = 'f-' + p.replace(/\./g, '-');
   return `<div class="perx"><label class="chk" for="${id}"><input type="checkbox" role="switch" id="${id}" data-p="${p}" data-t="c" ${get(p) ? 'checked' : ''}>Aucun versement PER ces 3 dernières années (ajoute les plafonds non utilisés)</label><small id="pp-${esc(n.id)}"></small></div>`;
 }
-function buildNiches() {
-  const list = nichesAn(), cats = (F.CATEGORIES || []).filter(c => list.some(n => n.categorie === c.id));
-  $('#cats').innerHTML = `<button type="button" class="chip" data-cat="all" aria-pressed="${S.cat === 'all'}">Toutes (${list.length})</button>` +
-    cats.map(c => `<button type="button" class="chip" data-cat="${esc(c.id)}" style="--c:${catOf(c.id).c}" aria-pressed="${S.cat === c.id}"><i data-lucide="${catOf(c.id).i}"></i>${esc(c.nom)}</button>`).join('');
-  $('#niches').innerHTML = cats.map(c => `<section class="cat" data-cat="${esc(c.id)}" style="--c:${catOf(c.id).c}"><div class="cath"><span class="ic"><i data-lucide="${catOf(c.id).i}"></i></span><h3>${esc(c.nom)}</h3><span id="cg-${esc(c.id)}"></span></div>${list.filter(n => n.categorie === c.id).map(nicheCard).join('')}</section>`).join('');
-  filterNiches();
+/* une barre d'outils et une liste de cartes par type de niche : déductions (étape 2), réductions (étape 4), crédits (étape 5) */
+const TY_TAB = { deduction: 'charges', reduction: 'reductions', credit: 'credits' };
+const TY_NOM = { deduction: 'les charges (étape 2)', reduction: 'les réductions (étape 4)', credit: 'les crédits (étape 5)' };
+const TYS = Object.keys(TY_TAB);
+const FL = {}; TYS.forEach(t => { FL[t] = { q: '', cat: 'all', only: false }; });
+const nichesTy = ty => nichesAn().filter(n => n.type === ty);
+const hayOf = n => [n.nom, (n.cases || []).join(' '), n.aide, catName(n.categorie)].join(' ').toLowerCase();
+function nicheZone(ty) {
+  const list = nichesTy(ty), cats = (F.CATEGORIES || []).filter(c => list.some(n => n.categorie === c.id));
+  const f = FL[ty];
+  return `<div class="srch"><label class="inp"><i data-lucide="search"></i><input class="nq" data-ty="${ty}" id="q-${ty}" type="search" placeholder="Chercher une niche, une case (7DB), un mot" aria-label="Chercher dans ${TY_NOM[ty]}" value="${esc(f.q)}"></label>
+<button class="chip" data-only="${ty}" id="only-${ty}" type="button" aria-pressed="${f.only}">Seulement celles remplies</button></div>
+<p class="xhint" id="xh-${ty}" hidden></p>
+${cats.length > 1 ? `<div class="flt" role="group" aria-label="Catégories"><button type="button" class="chip" data-ty="${ty}" data-cat="all" aria-pressed="${f.cat === 'all'}">Toutes (${list.length})</button>` +
+    cats.map(c => `<button type="button" class="chip" data-ty="${ty}" data-cat="${esc(c.id)}" style="--c:${catOf(c.id).c}" aria-pressed="${f.cat === c.id}"><i data-lucide="${catOf(c.id).i}"></i>${esc(c.nom)}</button>`).join('') + '</div>' : ''}
+<div class="nx" id="nx-${ty}">${cats.map(c => `<section class="cat" data-cat="${esc(c.id)}" style="--c:${catOf(c.id).c}"><div class="cath"><span class="ic"><i data-lucide="${catOf(c.id).i}"></i></span><h3>${esc(c.nom)}</h3><span id="cg-${ty}-${esc(c.id)}"></span></div>${list.filter(n => n.categorie === c.id).map(nicheCard).join('')}</section>`).join('')}</div>`;
 }
-function filterNiches() {
-  const q = S.q.trim().toLowerCase();
-  document.querySelectorAll('#niches .cat').forEach(sec => {
+function filterNiches(ty) {
+  if (!ty) { TYS.forEach(filterNiches); return; }
+  const f = FL[ty], q = f.q.trim().toLowerCase(), zone = $('#nx-' + ty); if (!zone) return;
+  const byId = {}; nichesAn().forEach(n => { byId[n.id] = n; });
+  zone.querySelectorAll('.cat').forEach(sec => {
     let any = false;
     sec.querySelectorAll('.nc').forEach(card => {
-      const n = nichesAn().find(x => x.id === card.dataset.id) || {};
-      const hay = [n.nom, (n.cases || []).join(' '), n.aide, catName(n.categorie)].join(' ').toLowerCase();
-      const ok = (S.cat === 'all' || n.categorie === S.cat) && (!q || hay.includes(q)) && (!S.only || +(S.d.niches || {})[n.id] > 0);
+      const n = byId[card.dataset.id] || {};
+      const ok = (f.cat === 'all' || n.categorie === f.cat) && (!q || hayOf(n).includes(q)) && (!f.only || +(S.d.niches || {})[n.id] > 0);
       card.classList.toggle('hide', !ok); any = any || ok;
     });
     sec.hidden = !any;
   });
-  document.querySelectorAll('#cats .chip').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cat === S.cat)));
-  $('#onlyon').setAttribute('aria-pressed', String(S.only));
+  const pnl = zone.closest('.pnl');
+  pnl.querySelectorAll('.flt .chip').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cat === f.cat)));
+  const o = $('#only-' + ty); if (o) o.setAttribute('aria-pressed', String(f.only));
+  // la recherche trouve aussi dans les autres étapes : on le dit, avec un bouton pour y aller
+  const xh = $('#xh-' + ty);
+  if (xh) {
+    const ailleurs = q ? TYS.filter(t => t !== ty).map(t => [t, nichesTy(t).filter(n => hayOf(n).includes(q)).length]).filter(x => x[1]) : [];
+    xh.hidden = !ailleurs.length;
+    xh.innerHTML = ailleurs.map(([t, k]) => `<button type="button" class="chip" data-xq="${t}">${k} résultat${k > 1 ? 's' : ''} dans ${TY_NOM[t]}</button>`).join('');
+  }
 }
 
+
+/* ---------- les 5 étapes : en-tête, liste « à ne pas oublier », passage à l'étape suivante ---------- */
+const ETAPES = {
+  1: { t: 'Revenu brut global', d: 'Tous les revenus du foyer, chacun après son abattement (10 % sur les salaires et pensions, abattement du régime micro, 2044 pour le foncier).' },
+  2: { t: 'Revenu net imposable', d: 'On retire du revenu brut global les charges déductibles : PER, pension alimentaire, CSG déductible, déficits antérieurs.' },
+  3: { t: 'Impôt au barème', d: 'Revenu imposable divisé par le nombre de parts, passé au barème progressif, multiplié par les parts. Puis plafonnement du quotient familial et décote. Rien à saisir ici : tout vient des étapes 1 et 2 et du Foyer.' },
+  4: { t: 'Réductions d\'impôt', d: 'Elles diminuent l\'impôt, sans jamais être remboursées : ce qui dépasse l\'impôt est perdu. Presque toutes entrent dans le plafond global de 10 000 €.' },
+  5: { t: 'Crédits d\'impôt et solde', d: 'Ils diminuent l\'impôt et sont remboursés quand ils le dépassent. Le PFU des placements s\'ajoute, puis on retire ce qui a déjà été prélevé à la source.' }
+};
+const nv = c => { const id = byCase(c); return !!id && +(S.d.niches || {})[id] > 0; };
+const gv = p => +get(p) || 0;
+const nbEnf = () => gv('foyer.enfants') + gv('foyer.enfantsAlternes');
+/* ok : vrai coché, faux à vérifier ; sans ok, simple rappel ; si : n'apparaît que quand c'est utile */
+const CK = {
+  1: [
+    { l: 'Salaires ou pensions de chaque déclarant (1AJ, 1BJ, 1AS)', ok: () => ['d1', 'd2'].some(k => gv(`revenus.${k}.salaires`) + gv(`revenus.${k}.pensions`) > 0) },
+    { l: 'Revenus des enfants rattachés (1CJ, 1DJ, 1EJ)', si: () => nbEnf() > 0, ok: () => ['pac', 'pac2', 'pac3'].some(k => gv(`revenus.${k}.salaires`) + gv(`revenus.${k}.pensions`) > 0) },
+    { l: 'Frais réels, seulement s\'ils dépassent 10 % des salaires', ok: () => ['d1', 'd2', 'pac'].some(k => get(`revenus.${k}.fraisReelsOption`)) },
+    { l: 'Micro-entreprise ou BNC (2042-C-PRO)', ok: () => ['d1', 'd2', 'pac'].some(k => ['microBicVente', 'microBicServices', 'microBnc', 'microBncNonPro', 'bncControle'].some(c => gv(`revenus.${k}.${c}`) > 0)) },
+    { l: 'Loyers : foncier (4BE ou 2044) ou meublé (LMNP)', ok: () => gv('foncier.recettes') + gv('revenus.meubleClasse') + gv('revenus.meubleNonClasse') + gv('revenus.lmnpReel.recettes') > 0 },
+    { l: 'Placements : ils viennent ici seulement avec l\'option 2OP (onglet Placements)' }
+  ],
+  2: [
+    { l: 'Versements sur un PER (6NS, 6NT)', ok: () => nv('6NS') || nv('6NT') },
+    { l: 'Plafond PER recopié de l\'avis d\'impôt', si: () => nv('6NS') || nv('6NT'), ok: () => get('charges.plafondPer1') != null && get('charges.plafondPer1') !== '' },
+    { l: 'Pension alimentaire versée (6EL, 6GU)', ok: () => nv('6EL') || nv('6GU') },
+    { l: 'CSG déductible des placements (2BH, onglet Placements)', ok: () => gv('capitaux.csgDeductible') > 0 },
+    { l: 'Déficits des années précédentes', ok: () => gv('charges.deficitsGlobauxAnterieurs') + gv('revenus.deficitsBncNonProAnterieurs') + gv('foncier.deficitsAnterieurs') > 0 }
+  ],
+  3: [
+    { l: 'Situation de famille et personnes à charge (onglet Foyer)', ok: () => true },
+    { l: 'Cases T, L, P, W, F si elles te concernent (onglet Foyer)', ok: () => ['parentIsole', 'caseL', 'invalide1', 'invalide2', 'ancienCombattant1', 'ancienCombattant2'].some(c => get('foyer.' + c)) },
+    { l: 'Revenus exceptionnels au système du quotient (0XX)', ok: () => gv('revenus.exceptionnels') > 0 }
+  ],
+  4: [
+    { l: 'Dons (7UF, 7UD)', ok: () => nv('7UF') || nv('7UD') },
+    { l: 'Frais de scolarité : collège, lycée, supérieur (onglet Foyer)', si: () => nbEnf() > 0, ok: () => gv('foyer.enfantsCollege') + gv('foyer.enfantsLycee') + gv('foyer.enfantsSup') > 0 },
+    { l: 'Investissements : FCPI (7GQ, 7GR), PME (7CF)', ok: () => nv('7GQ') || nv('7GR') || nv('7CF') },
+    { l: 'Plafond global de 10 000 € : jauge ci-dessous' }
+  ],
+  5: [
+    { l: 'Emploi d\'un salarié à domicile (7DB)', ok: () => nv('7DB') },
+    { l: 'Garde des moins de 6 ans (7GA)', si: () => gv('foyer.enfantsMoins6') > 0, ok: () => nv('7GA') },
+    { l: 'Prélèvement à la source déjà payé (en bas)', ok: () => gv('pas.preleve') > 0 },
+    { l: 'Avance de 60 % reçue en janvier (en bas)', ok: () => gv('pas.avanceRecue') > 0 }
+  ]
+};
+const CHECK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>';
+function tete(n) {
+  const e = ETAPES[n];
+  return `<header class="sthd" style="--i:0"><span class="sthn" aria-hidden="true">${n}</span><div class="stht"><small>Étape ${n} sur 5</small><h2>${esc(e.t)}</h2><p>${esc(e.d)}</p></div><div class="sthv"><b id="sh-${n}">0 €</b><small id="sh-${n}s"></small></div></header>
+<details class="ckw" open><summary>À ne pas oublier <span id="ckn-${n}"></span></summary><ul class="ck" id="ck-${n}"></ul></details>`;
+}
+function ticks() {
+  Object.keys(CK).forEach(n => {
+    const ul = $('#ck-' + n); if (!ul) return;
+    const items = CK[n].filter(x => !x.si || x.si()), cle = items.map(x => x.l).join('|');
+    if (ul.dataset.k !== cle) {
+      ul.dataset.k = cle;
+      ul.innerHTML = items.map(x => `<li class="${x.ok ? 'todo' : 'info'}"><span class="tk">${x.ok ? CHECK : 'i'}</span><span>${esc(x.l)}</span></li>`).join('');
+    }
+    let faits = 0, aVoir = 0;
+    items.forEach((x, k) => {
+      if (!x.ok) return;
+      let ok = false; try { ok = !!x.ok(); } catch (e) {}
+      aVoir++; if (ok) faits++;
+      const li = ul.children[k]; li.classList.toggle('ok', ok); li.classList.toggle('todo', !ok);
+    });
+    setT('#ckn-' + n, aVoir ? `${faits} sur ${aVoir} renseigné${faits > 1 ? 's' : ''}` : '');
+  });
+}
+function suite(av, ap) {
+  const nom = id => { const t = TABS.find(x => x[0] === id); return t ? (typeof t[2] === 'number' ? `Étape ${t[2]} : ${t[1].toLowerCase()}` : t[1]) : ''; };
+  return `<div class="nxt">${av ? `<button type="button" class="btn ghost" data-tab="${av}">← ${esc(nom(av))}</button>` : '<span></span>'}${ap ? `<button type="button" class="btn go" data-tab="${ap}">${esc(nom(ap))} →</button>` : ''}</div>`;
+}
 /* ---------- construction ---------- */
-const TABS = [['foyer', 'Foyer', 'users'], ['revenus', 'Revenus', 'briefcase'], ['capitaux', 'Capitaux', 'landmark'], ['niches', 'Niches et curseurs', 'sliders-horizontal'], ['ifi', 'IFI', 'castle']];
+/* Foyer, puis les 5 étapes du cours (RBG, RNI, barème, réductions, crédits), puis ce qui est hors barème */
+const TABS = [['foyer', 'Foyer', 'users'], ['revenus', 'Revenus', 1], ['charges', 'Charges', 2], ['bareme', 'Barème', 3], ['reductions', 'Réductions', 4], ['credits', 'Crédits', 5], ['capitaux', 'Placements', 'landmark'], ['ifi', 'IFI', 'castle']];
+const ANCIENS_ONGLETS = { niches: 'reductions' };
+const STEP_OF = { revenus: 1, charges: 2, bareme: 3, reductions: 4, credits: 5 };
 function buildYears() {
   const ans = M.annees ? M.annees() : [{ id: '2025', libelle: 'Revenus 2025', statut: 'vote' }];
   $('#years').innerHTML = ans.map(a => `<button type="button" data-an="${esc(a.id)}" aria-pressed="${a.id === S.d.annee}" title="${esc(a.libelle)}">Revenus ${esc(a.id)}${a.statut === 'projet' ? ' (projet)' : ''}</button>`).join('');
 }
 /* onglets créés une seule fois : le focus reste sur l'onglet choisi, flèches, Début et Fin pour passer de l'un à l'autre */
+let ongletAvant = null;
 function buildTabs() {
-  if (!$('#tabs').children.length) $('#tabs').innerHTML = TABS.map(([id, l, i]) => `<button type="button" class="tab" role="tab" id="t-${id}" data-tab="${id}" aria-controls="p-${id}"><i data-lucide="${i}"></i>${l}</button>`).join('');
-  TABS.forEach(([id]) => { const on = S.tab === id, t = $('#t-' + id); t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; $('#p-' + id).hidden = !on; });
+  if (!TABS.some(t => t[0] === S.tab)) S.tab = ANCIENS_ONGLETS[S.tab] || 'revenus';
+  const tb = $('#tabs');
+  if (!tb.children.length) tb.innerHTML = '<span class="trail" aria-hidden="true"><i></i></span>' + TABS.map(([id, l, i], k) => `${k === 6 ? '<span class="tsep" aria-hidden="true"></span>' : ''}<button type="button" class="tab${typeof i === 'number' ? ' stp5' : ''}" role="tab" id="t-${id}" data-tab="${id}" aria-controls="p-${id}"><span class="tdot">${typeof i === 'number' ? i : `<i data-lucide="${i}"></i>`}</span><span class="tl">${typeof i === 'number' ? `<span class="sr">Étape ${i} : </span>` : ''}${l}</span></button>`).join('');
+  const idx = TABS.findIndex(t => t[0] === S.tab), avant = TABS.findIndex(t => t[0] === ongletAvant);
+  TABS.forEach(([id], k) => {
+    const on = S.tab === id, t = $('#t-' + id), p = $('#p-' + id);
+    t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1;
+    t.classList.toggle('done', k < idx && k >= 1 && k <= 5);
+    const etait = !p.hidden; p.hidden = !on;
+    if (on && !etait && ongletAvant !== null) { p.style.setProperty('--dir', avant > idx ? -1 : 1); p.classList.remove('in'); void p.offsetWidth; p.classList.add('in'); }
+  });
+  // le fil des étapes se remplit jusqu'à l'étape en cours (rien avant l'étape 1, plein après la 5)
+  const st = STEP_OF[S.tab] || (idx > 5 ? 5 : 0);
+  tb.style.setProperty('--fil', st ? (st - 1) / 4 : 0);
+  tb.classList.toggle('hors', !STEP_OF[S.tab]);
+  const t = $('#t-' + S.tab); if (t && tb.scrollWidth > tb.clientWidth) tb.scrollTo({ left: t.offsetLeft - tb.clientWidth / 2 + t.offsetWidth / 2, behavior: calme() ? 'auto' : 'smooth' });
+  ongletAvant = S.tab;
+  document.querySelectorAll('#steps li').forEach(li => li.classList.toggle('cur', +li.dataset.st === STEP_OF[S.tab]));
 }
+const calme = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* après une reconstruction, rend le focus au bouton équivalent (année, scénario, catégorie) */
 function cleFocus() {
   const a = document.activeElement;
   if (!a || a === document.body || !a.closest('#app,header')) return null;
   if (a.id) return '#' + CSS.escape(a.id);
-  const k = ['an', 'sc', 'cat'].find(x => a.dataset && a.dataset[x] != null);
-  return k ? `button[data-${k}="${CSS.escape(a.dataset[k])}"]` : null;
+  const k = ['an', 'sc', 'cat', 'tab'].find(x => a.dataset && a.dataset[x] != null);
+  if (!k) return null;
+  const ty = a.dataset.ty ? `[data-ty="${CSS.escape(a.dataset.ty)}"]` : '';
+  return `${a.closest('#steps') ? '#steps ' : a.closest('.nxt') ? '#' + a.closest('.pnl').id + ' .nxt ' : ''}button[data-${k}="${CSS.escape(a.dataset[k])}"]${ty}`;
 }
 function renderScb() {
   document.body.classList.toggle('cmp', S.cmp);
@@ -753,15 +993,19 @@ function renderScb() {
 function buildAll() {
   const fa = document.activeElement, fk = cleFocus();
   buildYears(); buildTabs(); renderScb();
-  $('#p-foyer').innerHTML = groups(FOYER);
-  $('#p-revenus').innerHTML = groups(REVENUS);
-  $('#p-capitaux').innerHTML = groups(CAPITAUX);
+  $('#p-foyer').innerHTML = groups(FOYER) + suite(null, 'revenus');
+  $('#p-revenus').innerHTML = tete(1) + groups(REVENUS) + suite('foyer', 'charges');
+  $('#p-charges').innerHTML = tete(2) + groups(CHARGES) + nicheZone('deduction') + suite('revenus', 'bareme');
+  $('#p-bareme').innerHTML = tete(3) + '<div id="bx"></div>' + suite('charges', 'reductions');
+  $('#p-reductions').innerHTML = tete(4) + `<section class="grp gz" id="gz"><h3><i data-lucide="shield"></i>Plafonnement global des niches</h3><p>La plupart des réductions et des crédits s'additionnent dans un plafond de 10 000 € par an (18 000 € pour certains investissements outre-mer et Sofica). Au-delà, l'avantage est perdu.</p><div class="bar0"><i id="gz-i" style="width:0"></i><i class="ovr" id="gz-o" style="width:0"></i></div><div class="gzl"><span id="gz-t"></span><span id="gz-p"></span></div></section>` + nicheZone('reduction') + suite('bareme', 'credits');
+  $('#p-credits').innerHTML = tete(5) + nicheZone('credit') + groups(EMPLOI) + groups(PASG) + suite('reductions', 'capitaux');
+  $('#p-capitaux').innerHTML = `<p class="ex">Hors barème : ces revenus sont taxés à part au prélèvement forfaitaire unique de 12,8 % (plus 17,2 % de prélèvements sociaux), sauf si tu coches l'option 2OP : ils rejoignent alors l'étape 1 et passent au barème. La plus-value immobilière se paie chez le notaire.</p>` + groups(CAPITAUX) + suite('credits', 'ifi');
   $('#p-ifi').innerHTML = `<div class="ifr"><div class="slab"><small>IFI à payer</small><b id="i-net">0 €</b><span id="i-sub"></span></div><div class="box" style="padding:12px"><h3 style="margin-bottom:6px">Barème appliqué</h3><div class="scroll"><table><thead><tr><th>Tranche</th><th class="n">Taux</th><th class="n">Impôt</th></tr></thead><tbody id="i-tr"></tbody></table></div></div></div>
 <p class="ex">Le cas du groupe du 07/11 se charge en un clic pour vérifier le calcul. <button type="button" class="btn" id="b-ifiex" style="margin-left:6px">Charger le cas Larochelle</button></p>
 ${groups(IFI)}
 <section class="grp" style="--c:${CAT.dons.c}"><h3><i data-lucide="heart-handshake"></i>Dons à un organisme d'intérêt général (art. 978)</h3><p>Réduction de 75 % du don, dans la limite de 50 000 €. Une même somme ne sert pas à la fois à l'IR et à l'IFI.</p>${slider('ifi-dons', { min: 0, max: 70000, pas: 100, unite: '€' }, CAT.dons.c, S.ifi.dons, 'Dons IFI')}</section>
 <section class="grp"><h3>Calcul pas à pas</h3><div class="scroll"><table><tbody id="i-et"></tbody></table></div><ul class="al" id="i-al" style="margin-top:10px"></ul></section>`;
-  buildNiches();
+  filterNiches(); ticks();
   refreshVis(); icons();
   if (fk && fa && !fa.isConnected) { const n = $(fk); if (n) n.focus({ preventScroll: true }); }
 }
@@ -777,6 +1021,13 @@ function refreshVis() {
   const cp = couple();
   document.querySelectorAll('.d2').forEach(e => e.classList.toggle('hide', !cp));
   document.querySelectorAll('[data-who="d2"]').forEach(e => { e.hidden = !cp; });
+  // Colonnes 2 et 3 des personnes à charge : affichées dès qu'il y a assez de personnes à charge, ou si elles sont remplies
+  const nPac = ['enfants', 'enfantsAlternes', 'invalidesACharge'].reduce((s, c) => s + (+get('foyer.' + c) || 0), 0);
+  [['pac2', 2], ['pac3', 3]].forEach(([k, n]) => {
+    const r = get('revenus.' + k) || {};
+    const rempli = ['salaires', 'heuresSup', 'pensions'].some(c => +r[c] > 0);
+    document.querySelectorAll(`[data-who="${k}"]`).forEach(e => { e.hidden = nPac < n && !rempli; });
+  });
   document.querySelectorAll('[data-iff]').forEach(e => {
     const [q, val] = e.dataset.iff.split('='), neg = q[0] === '!', p = neg ? q.slice(1) : q;
     const v = get(p), ok = val ? v === val : !!v; e.classList.toggle('hide', neg ? ok : !ok);
@@ -792,7 +1043,121 @@ function cascade(i) {
   let run = 0; const seg = rows.map(r => { const a = r[2] === 'base' ? 0 : run; const b = a + (+r[1] || 0); run = b; return { l: r[0], v: r[1], a, b, neg: r[1] < 0 && r[2] !== 'base' }; });
   seg.push({ l: i.net < 0 ? 'Remboursement' : 'Impôt net', v: i.net, a: 0, b: i.net, tot: 1 });
   const all = seg.flatMap(s => [s.a, s.b]); const lo = Math.min(0, ...all), hi = Math.max(1, ...all), W = hi - lo;
-  $('#casc').innerHTML = seg.map(s => `<div class="cr${s.neg ? ' neg' : ''}${s.tot ? ' tot' : ''}"><span>${esc(s.l)}</span><span class="bx"><i style="left:${(Math.min(s.a, s.b) - lo) / W * 100}%;width:${Math.max(.4, Math.abs(s.b - s.a) / W * 100)}%"></i></span><b>${s.tot ? eur(s.v) : (s.v > 0 && !s.neg && s.l !== rows[0][0] ? '+' : '') + eur(s.v)}</b></div>`).join('');
+  const box = $('#casc'), cle = seg.map(s => s.l + (s.neg ? '-' : '+')).join('|');
+  if (box.dataset.k !== cle) {
+    box.dataset.k = cle;
+    box.innerHTML = seg.map((s, k) => `<div class="cr${s.neg ? ' neg' : ''}${s.tot ? ' tot' : ''}" style="--i:${k}"><span>${esc(s.l)}</span><span class="bx"><i></i></span><b></b></div>`).join('');
+  }
+  [...box.children].forEach((row, k) => {
+    const s = seg[k], bar = row.querySelector('i');
+    bar.style.left = (Math.min(s.a, s.b) - lo) / W * 100 + '%';
+    bar.style.width = Math.max(.4, Math.abs(s.b - s.a) / W * 100) + '%';
+    row.querySelector('b').textContent = s.tot ? eur(s.v) : (s.v > 0 && !s.neg && k !== 0 ? '+' : '') + eur(s.v);
+  });
+}
+/* ---------- compteurs animés ---------- */
+const TW = new WeakMap();
+function tween(sel, v, fmt) {
+  const e = typeof sel === 'string' ? $(sel) : sel; if (!e) return;
+  fmt = fmt || eur;
+  const to = Math.round(+v || 0), st = TW.get(e) || {};
+  TW.set(e, st);
+  if (st.raf) cancelAnimationFrame(st.raf);
+  const from = st.cur;
+  if (from == null || from === to || calme() || document.hidden) { st.cur = to; st.raf = 0; e.textContent = fmt(to); return; }
+  const t0 = performance.now(), D = 480;
+  const pas = t => {
+    const k = Math.min(1, (t - t0) / D), ez = 1 - Math.pow(1 - k, 4);
+    st.cur = k < 1 ? Math.round(from + (to - from) * ez) : to;
+    e.textContent = fmt(st.cur);
+    st.raf = k < 1 ? requestAnimationFrame(pas) : 0;
+  };
+  st.raf = requestAnimationFrame(pas);
+}
+/* ---------- les 5 étapes : chiffres ---------- */
+function etapes5(r) {
+  const i = r.impot || {}, pg = r.plafonnementGlobal || {};
+  const apresRed = Math.max(0, (i.apresDecote || 0) - (i.reductions || 0));
+  const charges = Math.max(0, (r.rbg || 0) - (r.rni || 0));
+  const L = [
+    [1, 'Revenu brut global', r.rbg, 'Revenus après abattements'],
+    [2, 'Revenu net imposable', r.rni, charges ? '− ' + eur(charges) + ' de charges' : 'Aucune charge déduite'],
+    [3, 'Impôt après décote', i.apresDecote, 'Barème, quotient, décote'],
+    [4, 'Après réductions', apresRed, i.reductions ? '− ' + eur(i.reductions) + ' de réductions' : 'Aucune réduction'],
+    [5, net5(i) < 0 ? 'Restitution' : 'Impôt net', Math.abs(net5(i)), i.credits ? '− ' + eur(i.credits) + ' de crédits' : (i.impositionsForfaitaires ? '+ ' + eur(i.impositionsForfaitaires) + ' de PFU' : 'Aucun crédit')]
+  ];
+  const ol = $('#steps');
+  if (!ol.children.length) ol.innerHTML = L.map(([n]) => `<li data-st="${n}" style="--i:${n}"><button type="button" data-tab="${TABS.find(t => t[2] === n)[0]}"><span class="sn">${n}</span><span class="slb"><small></small><em></em></span><b></b></button></li>`).join('');
+  L.forEach(([n, t, v, sub]) => {
+    const li = ol.querySelector(`[data-st="${n}"]`);
+    li.querySelector('small').textContent = t; li.querySelector('em').textContent = sub;
+    tween(li.querySelector('b'), v);
+    li.classList.toggle('cur', STEP_OF[S.tab] === n);
+  });
+  /* en-têtes des étapes */
+  tween('#sh-1', r.rbg); setT('#sh-1s', 'revenu brut global');
+  tween('#sh-2', r.rni); setT('#sh-2s', charges ? `${eur(r.rbg)} − ${eur(charges)}` : 'revenu net imposable');
+  tween('#sh-3', i.apresDecote); setT('#sh-3s', 'TMI ' + pct(i.tmi));
+  tween('#sh-4', i.reductions); setT('#sh-4s', `plafond global ${eur(pg.utilise)} sur ${eur(pg.plafond || 10000)}`);
+  tween('#sh-5', Math.abs(net5(i))); setT('#sh-5s', net5(i) < 0 ? 'restitution attendue' : 'impôt net à payer');
+  /* jauge du plafonnement global (étape 4) */
+  const pu = Math.round(pg.utilise || 0), pp = pg.plafond || 10000, ec = Math.round(pg.ecrete || 0);
+  $('#gz').classList.toggle('over', !!pg.depasse);
+  $('#gz-i').style.width = Math.min(100, (pu - ec) / pp * 100) + '%';
+  $('#gz-o').style.width = ec > 0 ? Math.min(100, ec / pp * 100) + '%' : '0';
+  setT('#gz-t', pg.depasse ? `${eur(pu)} d'avantages pour un plafond de ${eur(pp)} : ${eur(ec)} perdus.` : `${eur(pu)} utilisés sur ${eur(pp)}`);
+  setT('#gz-p', pg.depasse ? '' : `il reste ${eur(Math.max(0, pg.reste != null ? pg.reste : pp - pu))}`);
+  bareme(r);
+}
+const net5 = i => Math.round(i.net || 0);
+/* ---------- étape 3 : le barème expliqué ---------- */
+function bareme(r) {
+  const box = $('#bx'); if (!box) return;
+  const P = (F.PARAMS || {})[r.annee] || {}, T = P.bareme || [], i = r.impot || {}, pa = r.parts || {};
+  const N = pa.total || 1, exc = (r.revenus || {}).exceptionnels || 0, base = Math.max(0, (r.rni || 0) - exc), q = base / N;
+  const rows = T.map(t => {
+    const hi = t.a == null ? Infinity : t.a, dans = Math.max(0, Math.min(q, hi) - t.de);
+    return { t, dans, impot: dans * t.taux * N, larg: t.a == null ? null : hi - t.de };
+  });
+  const somme = rows.reduce((a, x) => a + x.impot, 0);
+  const maxQ = Math.max(q, (T[T.length - 2] || {}).a || 1);
+  const motifs = [`${pa.base || 1} pour ${(pa.base || 1) > 1 ? 'le couple' : 'toi'}`];
+  if (pa.personnesACharge) motifs.push(`${String(pa.personnesACharge).replace('.', ',')} pour les personnes à charge`);
+  if (pa.majorations) motifs.push(`${String(pa.majorations).replace('.', ',')} de majoration (cases T, L, P, W…)`);
+  const qfBrut = (i.avantageQF || 0) + (i.plafonnementQF || 0);
+  const D = P.decote || {}, cp = (pa.base || 1) > 1, dc = cp ? D.couple : D.seul;
+  const html = `
+<section class="grp bxp" style="--i:1"><h3><i data-lucide="users"></i>1. Les parts</h3>
+  <div class="bxr"><span>Nombre de parts</span><b>${String(N).replace('.', ',')}</b></div>
+  <p>${esc(motifs.join(', '))}.</p>
+  <div class="bxr"><span>Revenu imposable ${exc ? '(hors revenus exceptionnels) ' : ''}÷ parts = quotient</span><b>${eur(base)} ÷ ${String(N).replace('.', ',')} = ${eur(q)}</b></div>
+</section>
+<section class="grp bxp" style="--i:2"><h3><i data-lucide="sliders-horizontal"></i>2. Le quotient passe au barème</h3>
+  <p>Chaque tranche n'est taxée qu'à son taux. Le résultat est multiplié par ${String(N).replace('.', ',')} part${N > 1 ? 's' : ''}.</p>
+  <div class="trs">${rows.map((x, k) => `<div class="tr${x.dans > 0 ? ' on' : ''}${i.tmi === x.t.taux && x.dans > 0 ? ' tmi' : ''}" style="--i:${k}"><span class="trl">${pct(x.t.taux)}<small>${eur(x.t.de)} à ${x.t.a == null ? '…' : eur(x.t.a)}</small></span><span class="trb"><i data-w="${x.larg == null ? (x.dans > 0 ? 100 : 0) : Math.min(100, x.dans / x.larg * 100)}"></i></span><b>${x.dans > 0 ? eur(x.impot) : '–'}</b></div>`).join('')}</div>
+  <div class="bxr tot"><span>Impôt avec toutes les parts</span><b>${eur(somme)}</b></div>
+</section>
+<section class="grp bxp${i.plafonneQF ? ' warn' : ''}" style="--i:3"><h3><i data-lucide="scale"></i>3. Plafonnement du quotient familial</h3>
+  ${qfBrut > 0 ? `<p>Les demi-parts en plus font gagner ${eur(qfBrut)}. Ce gain est plafonné à ${eur((P.qf || {}).demiPart || 0)} par demi-part (plus pour les cas T, L, veuf, invalidité).</p>
+  <div class="qfg"><i data-w="${Math.min(100, (i.avantageQF || 0) / qfBrut * 100)}"></i><i class="ovr" data-w="${Math.min(100, (i.plafonnementQF || 0) / qfBrut * 100)}"></i></div>
+  <div class="gzl"><span>Avantage retenu ${eur(i.avantageQF)}</span><span>${i.plafonnementQF ? 'perdu par le plafond ' + eur(i.plafonnementQF) : 'sous le plafond'}</span></div>` : `<p>Pas de demi-part en plus que celles du ou des déclarants : rien à plafonner.</p>`}
+  ${exc ? `<div class="bxr"><span>Supplément dû aux revenus exceptionnels (système du quotient, 0XX)</span><b>${eur(i.quotientExceptionnels)}</b></div>` : ''}
+  <div class="bxr tot"><span>Impôt brut</span><b>${eur(i.brut)}</b></div>
+</section>
+<section class="grp bxp" style="--i:4"><h3><i data-lucide="piggy-bank"></i>4. La décote</h3>
+  <p>Si l'impôt brut est sous ${eur((dc || {}).seuil)} (${cp ? 'couple' : 'personne seule'}), on retire ${eur((dc || {}).forfait)} moins ${pct(D.taux)} de l'impôt brut.</p>
+  ${i.decote ? `<div class="bxr"><span>${eur((dc || {}).forfait)} − ${pct(D.taux)} × ${eur(i.brut - (i.refactionDOM || 0))}</span><b>− ${eur(i.decote)}</b></div>` : '<div class="bxr"><span>Impôt brut au-dessus du seuil</span><b>pas de décote</b></div>'}
+  ${i.refactionDOM ? `<div class="bxr"><span>Réfaction outre-mer</span><b>− ${eur(i.refactionDOM)}</b></div>` : ''}
+  <div class="bxr tot big"><span>Impôt après décote</span><b>${eur(i.apresDecote)}</b></div>
+  <p class="ex">Taux marginal ${pct(i.tmi)} : un euro de revenu en plus coûte ${pct(i.tmi)} d'impôt, un euro de charge déduite (PER) en fait gagner autant.</p>
+</section>`;
+  if (box.dataset.h === html) return;
+  const avant = [...box.querySelectorAll('[data-w]')].map(b => b.style.width);
+  box.innerHTML = html; box.dataset.h = html; icons();
+  const barres = [...box.querySelectorAll('[data-w]')];
+  barres.forEach((b, k) => { b.style.width = avant[k] || '0%'; });
+  void box.offsetWidth;
+  barres.forEach(b => { b.style.width = b.dataset.w + '%'; });
 }
 function recalc(activeId) {
   let r;
@@ -801,22 +1166,18 @@ function recalc(activeId) {
   titre();
   const net = Math.round(i.net || 0);
   setT('#r-lbl', net < 0 ? 'Restitution d\'impôt attendue' : 'Impôt sur le revenu à payer');
-  setT('#r-net', eur(Math.abs(net)));
+  tween('#r-net', Math.abs(net));
   setT('#r-sub', i.recouvre === false && net > 0 ? 'Non recouvré : sous le seuil de recouvrement' : `Avantage du quotient familial ${eur(i.avantageQF || 0)}${i.plafonnementQF ? ', plafonné de ' + eur(i.plafonnementQF) : ''}`);
-  setT('#k-tmi', pct(i.tmi)); setT('#k-tm', pct(i.tauxMoyen)); setT('#k-parts', String(((r.parts || {}).total || 0)).replace('.', ',')); setT('#k-rni', eur(r.rni));
+  setT('#k-tmi', pct(i.tmi)); setT('#k-tm', pct(i.tauxMoyen)); setT('#k-parts', String(((r.parts || {}).total || 0)).replace('.', ',')); tween('#k-rni', r.rni);
   setT('#s-net', (net < 0 ? '+' : '') + eur(Math.abs(net))); setT('#s-tmi', pct(i.tmi));
   annoncer();
   const av = r.avertissements || [];
   $('#r-warn').innerHTML = av.length ? `<div class="wrn">${av.map(a => `<p>${esc(a)}</p>`).join('')}</div>` : '';
   cascade(i);
-  const pg = r.plafonnementGlobal || {};
-  const pu = Math.round(pg.utilise || 0), pp = pg.plafond || 10000;
-  $('#gz').classList.toggle('over', !!pg.depasse);
-  $('#gz-i').style.width = Math.min(100, pu / pp * 100) + '%';
-  setT('#gz-t', pg.depasse ? `${eur(pu)} d'avantages pour un plafond de ${eur(pp)} : le surplus est perdu.` : `${eur(pu)} utilisés sur ${eur(pp)}, il reste ${eur(Math.max(0, pg.reste != null ? pg.reste : pp - pu))}.`);
+  etapes5(r); ticks();
   setT('#r-ps', eur((r.ps || {}).total)); setT('#r-av', eur(r.avance60));
   const byId = {}; (r.niches || []).forEach(n => { byId[n.id] = n; });
-  document.querySelectorAll('#niches .nc').forEach(card => {
+  document.querySelectorAll('.nx .nc').forEach(card => {
     const id = card.dataset.id, n = byId[id] || {}, def = nichesAn().find(x => x.id === id) || {};
     const v = +(S.d.niches || {})[id] || 0, rg = $('#r-' + CSS.escape(id));
     card.classList.toggle('on', v > 0);
@@ -824,7 +1185,7 @@ function recalc(activeId) {
     const pp = $('#pp-' + CSS.escape(id));
     if (pp) {
       const pl = n.plafondPer;
-      pp.textContent = n.plafondSaisie == null ? '' : !pl || !pl.auto ? `Plafond retenu ${eur(n.plafondSaisie)}, celui de ton avis d'impôt (saisi dans Revenus).`
+      pp.textContent = n.plafondSaisie == null ? '' : !pl || !pl.auto ? `Plafond retenu ${eur(n.plafondSaisie)}, celui de ton avis d'impôt (saisi plus haut, étape 2).`
         : `Plafond retenu ${eur(n.plafondSaisie)} : ${eur(pl.base)} sur tes revenus${pl.report ? ` + ${eur(pl.report)} de report (minimum légal, souvent plus)` : ''}. Le chiffre exact est sur ton avis d'impôt.`;
     }
     const st = $('#st-' + CSS.escape(id)); if (!st) return;
@@ -968,12 +1329,12 @@ function later() { clearTimeout(tm); tm = setTimeout(idle, 280); }
 function idle() {
   if (!R) return;
   const ns = S.d.niches || {}, tot = {};
-  document.querySelectorAll('#niches .nc').forEach(card => {
+  document.querySelectorAll('.nx .nc').forEach(card => {
     const id = card.dataset.id, def = nichesAn().find(x => x.id === id) || {};
     const g = +ns[id] > 0 ? gainOf(id) : 0; showGain(id, g);
-    tot[def.categorie] = (tot[def.categorie] || 0) + g;
+    const k = def.type + '-' + def.categorie; tot[k] = (tot[k] || 0) + g;
   });
-  Object.keys(CAT).forEach(c => { const e = $('#cg-' + c); if (e) e.textContent = tot[c] > 0 ? '−' + eur(tot[c]) : ''; });
+  document.querySelectorAll('[id^="cg-"]').forEach(e => { const t = tot[e.id.slice(3)]; e.textContent = t > 0 ? '−' + eur(t) : ''; });
   let P = [];
   try { P = M.pistes ? M.pistes(S.d) || [] : []; } catch (e) { P = []; }
   $('#pistes').innerHTML = P.length ? P.slice(0, 6).map(p => `<div class="pi"><span><strong>${esc(p.titre)}</strong></span><b>${p.gain > 0 ? '−' + eur(p.gain) : ''}</b>${p.detail ? `<small>${esc(p.detail)}</small>` : ''}${p.nicheId ? `<button type="button" data-go="${esc(p.nicheId)}">Ouvrir le curseur</button>` : ''}</div>`).join('') : '<small>Aucune piste chiffrée pour ce dossier.</small>';
@@ -1044,7 +1405,7 @@ ${ligne('Total', x.total, 'b')}
     PAS = { r, solde, saisi };
     const sl = saisi ? `<div class="solde${solde < 0 ? ' rb' : ''}"><span>${solde < 0 ? 'Remboursé fin juillet' : solde > 0 ? 'Solde à payer à partir de septembre' : 'Rien à régulariser'}</span><b>${eur(Math.abs(solde))}</b></div>` : '';
     const kp = r ? `<div class="kp"><div><small>Taux du foyer</small><b>${pct(r.taux)}</b></div>${r.individualise ? `<div><small>Taux individualisé 1</small><b>${pct(r.individualise.d1)}</b></div><div><small>Taux individualisé 2</small><b>${pct(r.individualise.d2)}</b></div>` : ''}${r.mensuel && r.mensuel.total ? `<div><small>Retenue par mois</small><b>${eur(r.mensuel.total)}</b></div>` : ''}${r.acompte ? `<div><small>Acompte par mois</small><b>${eur(r.acompte)}</b></div>` : ''}</div>` : '';
-    pb.innerHTML = `<div class="mini">${kp}${sl}${!saisi ? `<small>Saisis le total déjà prélevé dans l'onglet Revenus (carte « Prélèvement à la source ») pour voir le solde de septembre.</small>` : ''}${r ? alertesHtml(r.alertes) : ''}</div>`;
+    pb.innerHTML = `<div class="mini">${kp}${sl}${!saisi ? `<small>Saisis le total déjà prélevé à l'étape 5 (carte « Prélèvement à la source ») pour voir le solde de septembre.</small>` : ''}${r ? alertesHtml(r.alertes) : ''}</div>`;
     if (po) po.innerHTML = saisi ? sl : '';
   }
   const yb = $('#yr-r');
@@ -1093,10 +1454,10 @@ function onField(el) {
   if (p.startsWith('ifi.')) idle(); else recalc();
 }
 const app = document.getElementById('app');
-app.addEventListener('focusin', e => { if (e.target.matches('input,select') && e.target.id !== 'sc-nom' && e.target.id !== 'q') snap(); });
+app.addEventListener('focusin', e => { if (e.target.matches('input,select') && e.target.id !== 'sc-nom' && !e.target.classList.contains('nq')) snap(); });
 app.addEventListener('input', e => {
   const el = e.target;
-  if (el.id === 'q') { S.q = el.value; filterNiches(); return; }
+  if (el.classList.contains('nq')) { FL[el.dataset.ty].q = el.value; filterNiches(el.dataset.ty); return; }
   if (el.id === 'sc-nom') { S.nom[S.cur] = el.value.slice(0, 24); renderScb(); titre(); compare(); save(); return; }
   if (el.dataset.n) { setNiche(el.dataset.n, num(el.value), el.type === 'range' ? 'r' : 't'); return; }
   if (el.dataset.p && el.dataset.t !== 'c' && el.dataset.t !== 'sel') onField(el);
@@ -1109,11 +1470,23 @@ app.addEventListener('change', e => {
 });
 app.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.tab) { S.tab = b.dataset.tab; buildTabs(); save(); return; }
+  if (b.dataset.tab) {
+    const depuisBas = !b.closest('#tabs');
+    S.tab = b.dataset.tab; buildTabs(); save();
+    if (depuisBas) { const t = $('#tabs'); if (t.getBoundingClientRect().top < 0) t.scrollIntoView({ behavior: calme() ? 'auto' : 'smooth', block: 'start' }); }
+    return;
+  }
   if (b.dataset.sc) { if (b.dataset.sc !== S.cur) { choisir(b.dataset.sc); buildAll(); recalc(); } return; }
   if (b.dataset.q) { preparerB(b.dataset.q); return; }
-  if (b.dataset.cat) { S.cat = b.dataset.cat; filterNiches(); return; }
-  if (b.id === 'onlyon') { S.only = !S.only; filterNiches(); return; }
+  if (b.dataset.cat && b.dataset.ty) { FL[b.dataset.ty].cat = b.dataset.cat; filterNiches(b.dataset.ty); return; }
+  if (b.dataset.only) { const f = FL[b.dataset.only]; f.only = !f.only; filterNiches(b.dataset.only); return; }
+  if (b.dataset.xq) {
+    const de = b.closest('.pnl').querySelector('.nq'), ty = b.dataset.xq, f = FL[ty];
+    f.q = de ? de.value : ''; f.cat = 'all'; f.only = false;
+    S.tab = TY_TAB[ty]; buildTabs(); save();
+    const inp = $('#q-' + ty); if (inp) { inp.value = f.q; inp.focus(); }
+    filterNiches(ty); return;
+  }
   if (b.dataset.go) { goNiche(b.dataset.go); return; }
   if (b.id === 'b-ifiex') { snap(); S.ifi = merge(emptyIfi(S.d.annee), { residencePrincipale: 1300000, autresImmeubles: 910000, nuePropriete: 840000, partsSciScpi: 100000, ucImmobilieres: 62000, boisForetsGfa: 100000, dettesRP: 100000, autresDettes: 160000, taxesFoncieres: 7000, integrerIfiAuPassif: true, dons: 0, revenusPlafonnement: 336330, irPlafonnement: 91500 }); buildAll(); recalc(); toast('Cas du groupe chargé : IFI attendu 11 380 €'); return; }
   if (b.dataset.s) { snap(); const p = b.dataset.s, v = Math.max(0, (+get(p) || 0) + (+b.dataset.d)); set(p, v); const inp = $('#f-' + p.replace(/\./g, '-')); if (inp) inp.value = v; if (S.ex) S.ex = false; refreshVis(); recalc(); return; }
@@ -1131,8 +1504,11 @@ $('#tabs').addEventListener('keydown', e => {
   e.preventDefault(); S.tab = ids[i]; buildTabs(); save(); $('#t-' + S.tab).focus();
 });
 function goNiche(id) {
-  S.tab = 'niches'; S.cat = 'all'; S.q = ''; S.only = false; $('#q').value = ''; buildTabs(); filterNiches();
-  const c = $('#n-' + CSS.escape(id)); if (c) { c.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }); const r = $('#r-' + CSS.escape(id)); if (r) r.focus({ preventScroll: true }); }
+  const def = nichesAn().find(x => x.id === id); if (!def) return;
+  const ty = def.type; FL[ty] = { q: '', cat: 'all', only: false };
+  const inp = $('#q-' + ty); if (inp) inp.value = '';
+  S.tab = TY_TAB[ty]; buildTabs(); filterNiches(ty); save();
+  const c = $('#n-' + CSS.escape(id)); if (c) { c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash'); c.scrollIntoView({ behavior: calme() ? 'auto' : 'smooth', block: 'center' }); const r = $('#r-' + CSS.escape(id)); if (r) r.focus({ preventScroll: true }); }
 }
 document.getElementById('more').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) goNiche(b.dataset.go); });
 document.getElementById('years').addEventListener('click', e => {

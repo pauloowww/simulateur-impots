@@ -486,3 +486,97 @@ test('foncier micro : seule la case 4BE (loyers bruts)', () => {
   const d = dossier('2025', {}, 40000, x => { Object.assign(x.foncier, { regime: 'micro', recettes: 8000 }); });
   assert.deepEqual(M.calculer(d).revenus.casesFoncier, { '4BE': 8000, '4BD': 0 });
 });
+
+/* ------------------------------------------------------------------ */
+/* Cas pratiques du cours de fiscalité (M2, revenus 2025) : le net     */
+/* à payer doit retomber sur le corrigé et le simulateur officiel.     */
+/* Sources : exercices corrigés de fiscalité patrimoniale (cours de M2).*/
+/* ------------------------------------------------------------------ */
+function casCours(foyer, rev, extra) {
+  const d = M.dossierVide('2025');
+  Object.assign(d.foyer, foyer);
+  for (const k of Object.keys(rev || {})) Object.assign(d.revenus[k], rev[k]);
+  for (const k of ['foncier', 'charges', 'niches']) if (extra && extra[k]) Object.assign(d[k], extra[k]);
+  if (extra && extra.revenus) Object.assign(d.revenus, extra.revenus);
+  return d;
+}
+
+test('cours, cas 1 : couple, 2 enfants, foncier réel, PER, crèche = 2 177 €', () => {
+  const r = M.calculer(casCours({ situation: 'marie', enfants: 2, enfantsMoins6: 1 },
+    { d1: { salaires: 30000 }, d2: { salaires: 35000 } },
+    { foncier: { regime: 'reel', recettes: 15000 }, charges: { plafondPer2: 9000 }, niches: { per2: 3000, garde: 4000 } }));
+  assert.equal(r.rbg, 73500); assert.equal(r.rni, 70500); assert.equal(r.parts.total, 3);
+  proche(r.impot.avantCredits, 3927, 1); assert.equal(r.impot.credits, 1750); assert.equal(r.impot.net, 2177);
+});
+
+test('cours, cas 2A : enfant majeur rattaché = 2 993 €', () => {
+  const r = M.calculer(casCours({ situation: 'marie', enfants: 1 },
+    { d1: { salaires: 32000 }, d2: { salaires: 35000 } }, { niches: { donsColuche: 600 } }));
+  assert.equal(r.rni, 60300); assert.equal(r.parts.total, 2.5);
+  assert.equal(r.impot.reductions, 450); assert.equal(r.impot.net, 2993);
+});
+
+test('cours, cas 2B : pension de 7 200 € à l\'enfant majeur = 2 877 €', () => {
+  const r = M.calculer(casCours({ situation: 'marie', enfantsMajeursRattachables: 1 },
+    { d1: { salaires: 32000 }, d2: { salaires: 35000 } }, { niches: { donsColuche: 600, pensionEnfantMajeur: 7200 } }));
+  assert.equal(r.rni, 53445); assert.equal(r.parts.total, 2); assert.equal(r.impot.net, 2877);
+});
+
+test('cours, cas 3 : couple, 3 enfants, BNC, plafonnement du QF = 15 453 €', () => {
+  const r = M.calculer(casCours({ situation: 'marie', enfants: 3, enfantsCollege: 1, enfantsLycee: 1, enfantsSup: 1 },
+    { d1: { salaires: 60000 }, d2: { bncControle: 80000 } }, { niches: { dons66: 500, emploiDomicile: 6000 } }));
+  assert.equal(r.rni, 134000); assert.equal(r.parts.total, 4); assert.equal(r.impot.plafonneQF, true);
+  assert.equal(r.impot.reductions, 727); assert.equal(r.impot.credits, 3000); assert.equal(r.impot.net, 15453);
+});
+
+test('cours, CORONA : frais réels, déficit foncier, PME, emploi à domicile = 6 413 €', () => {
+  const r = M.calculer(casCours({ situation: 'marie', enfants: 3, enfantsLycee: 2, enfantsSup: 1, enfantsMajeursRattachables: 1 },
+    { d1: { salaires: 60000, fraisReelsOption: true, fraisReels: 8200 }, d2: { bncControle: 80000 } },
+    { foncier: { regime: 'reel', recettes: 1000, charges: 10000 },
+      niches: { pensionEnfantMajeur: 5400, donsColuche: 400, dons66: 300, pme: 10000, emploiDomicile: 10000 } }));
+  assert.equal(r.rni, 117400); assert.equal(r.parts.total, 4);
+  assert.equal(r.impot.reductions, 2787); assert.equal(r.impot.credits, 5000); assert.equal(r.impot.net, 6413);
+});
+
+test('cours, NACORO : FCPI à 18 % (7GQ), plafond global des niches dépassé de 1 100 € = 50 053 €', () => {
+  const r = M.calculer(casCours({ situation: 'marie', enfants: 4, enfantsCollege: 1, enfantsLycee: 1, enfantsSup: 2 },
+    { d1: { salaires: 140000, microBnc: 12000 }, d2: { bncControle: 130000 } },
+    { foncier: { regime: 'reel', recettes: 20000, charges: 8000, deficitsAnterieurs: 4300 }, revenus: { meubleClasse: 4000 },
+      niches: { per1: 12000, donsColuche: 1000, dons66: 4000, emploiDomicile: 20000, pme: 10000, fcpi18: 10000 } }));
+  assert.equal(r.rfr, 273620); assert.equal(r.rni, 261620); assert.equal(r.parts.total, 5);
+  proche(r.impot.brut, 64023, 1);
+  assert.equal(r.plafonnementGlobal.utilise, 11100); assert.equal(r.plafonnementGlobal.ecrete, 1100);
+  assert.equal(r.impot.net, 50053);
+  proche(r.ps.total, 1696, 1);
+});
+
+test('FCPI : 7GQ (18 %) et 7GR (25 %) partagent le plafond de 24 000 € d\'un couple', () => {
+  const r = M.calculer(dossier('2025', { situation: 'marie' }, 200000, d => { d.niches.fcpi18 = 20000; d.niches.fcpi = 10000; }));
+  const g = id => r.niches.find(n => n.id === id);
+  // l'ordre de la liste sert 7GR d'abord : 10 000 à 25 %, puis 14 000 à 18 %
+  proche(g('fcpi').avantage + g('fcpi18').avantage, 2500 + 2520);
+});
+
+test('personnes à charge : une colonne par enfant, exonération étudiante et abattement de 10 % chacun', () => {
+  const foyer = { situation: 'marie', enfants: 2, enfantsSup: 2 };
+  const base = { d1: { salaires: 40000 }, d2: { salaires: 40000 } };
+  const deux = M.calculer(casCours(foyer, Object.assign({ pac: { salaires: 6000, etudiant: true }, pac2: { salaires: 6000, etudiant: true } }, base)));
+  const une = M.calculer(casCours(foyer, Object.assign({ pac: { salaires: 12000, etudiant: true } }, base)));
+  // Deux colonnes : chacun 6 000 − 5 405 = 595, abattement minimum 509, reste 86, soit 172 pour les deux
+  // Une colonne : 12 000 − 5 405 = 6 595, abattement 659,50, reste 5 935,50
+  assert.equal(Math.round(deux.rbg), 72172);
+  assert.equal(Math.round(une.rbg), 77936);
+  // Le prélèvement à la source compte les salaires des deux colonnes
+  const sans = M.calculer(casCours(foyer, base)).pasBase.membres.pac.ras;
+  const avec = M.calculer(casCours(foyer, Object.assign({ pac: { salaires: 6000 }, pac2: { salaires: 6000 } }, base))).pasBase.membres.pac.ras;
+  assert.equal(sans, 0);
+  assert.equal(avec, 12000);
+});
+
+test('anciennes sauvegardes sans colonnes 2 et 3 : relues sans erreur', () => {
+  const d = M.dossierVide('2025');
+  delete d.revenus.pac2; delete d.revenus.pac3;
+  d.revenus.d1.salaires = 30000;
+  const r = M.calculer(d);
+  assert.equal(Math.round(r.rbg), 27000);
+});

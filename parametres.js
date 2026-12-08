@@ -463,13 +463,21 @@
       source: N2041, statut2026: 'inchangé'
     },
     {
-      id: 'fcpi', nom: 'Parts de FCPI', categorie: 'entreprises',
-      type: 'reduction', taux: 0.25, cases: ['7GR', '7GQ'], plafonnement: '10k', rang: 45,
+      id: 'fcpi', nom: 'Parts de FCPI (à partir du 28/09/2025)', categorie: 'entreprises',
+      type: 'reduction', taux: 0.25, cases: ['7GR'], plafonnement: '10k', rang: 45, calc: 'fcpi',
       plafond: { seul: 12000, couple: 24000 }, saisie: { libelle: 'Souscriptions', min: 0, max: 24000, pas: 100 },
-      plafondTexte: '12 000 € ou 24 000 €. 25 % pour les souscriptions du 28/09 au 31/12/2025 (7GR), 18 % avant (7GQ) : le curseur applique 25 %.',
+      plafondTexte: '12 000 € ou 24 000 € de souscriptions, en commun avec les FCPI souscrits avant le 28/09/2025 (7GQ, 18 %). 25 % pour les souscriptions du 28/09 au 31/12/2025.',
       aide: 'Fonds communs de placement dans l\'innovation, parts conservées 5 ans.',
       cours: 'Fichier 07 : 25 % seulement à partir du 28/09/2025.', source: N2041,
       statut2026: 'Depuis le 21/02/2026, seuls les FCPI investis en JEI ouvriraient droit à la réduction : taux à vérifier.'
+    },
+    {
+      id: 'fcpi18', nom: 'Parts de FCPI (avant le 28/09/2025)', categorie: 'entreprises',
+      type: 'reduction', taux: 0.18, cases: ['7GQ'], plafonnement: '10k', rang: 45, calc: 'fcpi',
+      plafond: { seul: 12000, couple: 24000 }, saisie: { libelle: 'Souscriptions', min: 0, max: 24000, pas: 100 },
+      plafondTexte: '12 000 € ou 24 000 € de souscriptions, en commun avec les FCPI souscrits à partir du 28/09/2025 (7GR, 25 %).',
+      aide: 'Fonds communs de placement dans l\'innovation souscrits du 01/01 au 27/09/2025, parts conservées 5 ans.',
+      cours: 'Cas NACORO : FCPI souscrits début 2025, 18 %, case 7GQ.', source: N2041, annees: ['2025']
     },
     {
       id: 'fipCorse', nom: 'FIP Corse', categorie: 'entreprises',

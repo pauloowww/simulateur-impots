@@ -67,7 +67,7 @@
         enfantsMoins6: 0, enfantsCollege: 0, enfantsLycee: 0, enfantsSup: 0
       },
       revenus: {
-        d1: personne(), d2: personne(), pac: personne(),
+        d1: personne(), d2: personne(), pac: personne(), pac2: personne(), pac3: personne(),
         meubleClasse: 0, meubleNonClasse: 0,
         meubleRegime: 'micro',
         lmnpReel: { recettes: 0, charges: 0, amortissements: 0, deficitsAnterieurs: 0 },
@@ -264,14 +264,17 @@
     const R = d.revenus;
 
     /* ---------- 1. Traitements, salaires, pensions ---------- */
-    const membres = couple ? ['d1', 'd2', 'pac'] : ['d1', 'pac'];
-    const nomM = { d1: 'déclarant 1', d2: 'déclarant 2', pac: 'personnes à charge' };
+    // Personnes à charge : une colonne par personne pour les salaires et pensions (1CJ, 1DJ, 1EJ), une seule pour l'activité indépendante (2042-C-PRO)
+    const PACS = ['pac', 'pac2', 'pac3'];
+    const membres = (couple ? ['d1', 'd2'] : ['d1']).concat(PACS);
+    const membresInd = couple ? ['d1', 'd2', 'pac'] : ['d1', 'pac'];
+    const nomM = { d1: 'déclarant 1', d2: 'déclarant 2', pac: 'personne à charge 1', pac2: 'personne à charge 2', pac3: 'personne à charge 3' };
     const IND = ['microBicVente', 'microBicServices', 'microBnc', 'microBncNonPro', 'bncControle'];
     if (!couple && (pos(R.d2.salaires) || pos(R.d2.pensions) || IND.some(c => pos(R.d2[c])))) al('info', 'Revenus du déclarant 2 ignorés : la situation de famille n\'est pas « marié » ou « pacsé ».');
     let salNetTotal = 0, hsExo = 0, baseSyndicats = 0;
     const actPer = { d1: 0, d2: 0 };
     // Bases du prélèvement à la source, par membre : salaires avant abattement de 10 % (et nets après), pensions
-    const pasM = { d1: { sal: 0, salNet: 0, pens: 0, pensNet: 0, ind: 0 }, d2: { sal: 0, salNet: 0, pens: 0, pensNet: 0, ind: 0 }, pac: { sal: 0, salNet: 0, pens: 0, pensNet: 0, ind: 0 } };
+    const pasM = Object.fromEntries(['d1', 'd2'].concat(PACS).map(k => [k, { sal: 0, salNet: 0, pens: 0, pensNet: 0, ind: 0 }]));
     for (const k of membres) {
       const x = R[k];
       const hs = pos(x.heuresSup), hsEx = Math.min(hs, P.exon.heuresSup);
@@ -339,7 +342,7 @@
       }
       return net;
     };
-    for (const k of membres) {
+    for (const k of membresInd) {
       const x = R[k];
       for (const [c, t, lib, pro] of microDefs) {
         const ca = pos(x[c]);
@@ -388,7 +391,7 @@
     }
     // Déficit BNC professionnel de l'année : imputé sur le revenu global (art. 156, I CGI)
     let defBncPro = 0;
-    for (const k of membres) {
+    for (const k of membresInd) {
       const dv = pos(R[k].bncDeficit);
       if (!dv) continue;
       defBncPro += dv; indPro[k] -= dv;
@@ -645,7 +648,7 @@
     const partisBase = Math.min(niv('donsPartis'), plafPartis);
     let partisRet = 0, limite66 = limiteDons;
     // les dons à 75 % en excès sont connus après la boucle des dons75 : on prépare la limite dans la boucle
-    let poolPme = plaf(P.pmePlafond, couple), jeiUtilise = 0;
+    let poolPme = plaf(P.pmePlafond, couple), poolFcpi = couple ? 24000 : 12000, jeiUtilise = 0;
 
     for (const n of NA) {
       if (n.type === 'deduction') continue;
@@ -713,6 +716,15 @@
           plafondSaisie = b + poolPme;
           avantage = n.taux * b;
           if (v > b) al('info', `${n.nom} : ${eur(v - b)} de versements au-delà du plafond commun PME, ESUS et SFS, reportables sur les 4 années suivantes.`);
+          break;
+        }
+        case 'fcpi': {
+          // 7GQ (18 %) et 7GR (25 %) partagent un même plafond de souscriptions
+          const b = Math.min(v, poolFcpi);
+          poolFcpi -= b;
+          plafondSaisie = b + poolFcpi;
+          avantage = n.taux * b;
+          perdu = n.taux * (v - b);
           break;
         }
         case 'jei': {
@@ -938,9 +950,12 @@
       avance60, etapes, alertes,
       avertissements: (P.avertissements || []).slice(),
       pasBase: {
-        membres: Object.fromEntries(['d1', 'd2', 'pac'].map(k => [k, {
-          ras: r2(pasM[k].sal + pasM[k].pens), net: r2(pasM[k].salNet + pasM[k].pensNet), independants: r2(Math.max(0, indPro[k] - indVl[k]))
-        }])),
+        // Les colonnes des personnes à charge sont regroupées : leurs revenus relèvent du taux du foyer
+        membres: Object.fromEntries(['d1', 'd2', 'pac'].map(k => {
+          const ks = k === 'pac' ? PACS : [k];
+          const s = f => somme(ks.map(j => pasM[j][f]));
+          return [k, { ras: r2(s('sal') + s('pens')), net: r2(s('salNet') + s('pensNet')), independants: r2(Math.max(0, indPro[k] - indVl[k])) }];
+        })),
         foncier: r2(foncierNet - deficitFoncierGlobal), meubles: r2(meubleNet), bncNonPro: r2(bncNonProNet),
         capitauxBareme: r2(capBareme), versementLiberatoire: r2(vlNet), vlImpot: r2(vlImpot), exceptionnels: r2(exc)
       }
@@ -1014,7 +1029,7 @@
   function rattachement(dIn) {
     const d = normaliser(dIn), an = d.annee, P = params(an), f = d.foyer, ra = d.rattachement;
     if (ent(f.enfants) < 1) {
-      return { possible: false, message: 'Ajoute l\'enfant dans « Enfants à charge » (Foyer) et saisis ses revenus dans la colonne « Personnes à charge » (Revenus) : la comparaison part du dossier où il est rattaché.' };
+      return { possible: false, message: 'Ajoute l\'enfant dans « Enfants à charge » (Foyer) et saisis ses revenus dans la colonne « Personne à charge 1 » (Revenus) : la comparaison part du dossier où il est rattaché.' };
     }
     const resume = r => ({ impot: r.impot.aPayer, ps: r.ps.total, total: Math.round(r.impot.aPayer + r.ps.total), rni: r.rni, parts: r.parts.total, tmi: r.impot.tmi, rfr: r.rfr });
     const A = calculer(d);
@@ -1023,7 +1038,7 @@
     bp.foyer.enfants = ent(f.enfants) - 1;
     if (ra.superieur && ent(f.enfantsSup) > 0) bp.foyer.enfantsSup = ent(f.enfantsSup) - 1;
     bp.foyer.enfantsInvalides = Math.min(ent(f.enfantsInvalides), bp.foyer.enfants);
-    bp.revenus.pac = personne();
+    bp.revenus.pac = personne(); // l'enfant comparé est celui de la colonne 1
     const forfaitUnitaire = pos(P.forfaitHebergementEnfant);
     const forfait = ra.heberge ? forfaitUnitaire : 0;
     const dejaPension = pos(d.niches.pensionEnfantMajeur);
@@ -1048,7 +1063,7 @@
       'Pension déductible plafonnée à ' + eur(P.pensionEnfantMajeur) + ' par enfant, à condition qu\'elle réponde à un vrai besoin et soit justifiée (virements, factures)' + (ra.heberge ? ` ; l'hébergement et la nourriture sous le toit des parents sont comptés pour ${eur(forfaitUnitaire)} sans justificatif` : '') + '. Ce que les parents déduisent, l\'enfant le déclare en pension reçue.',
       'Foyer séparé : l\'enfant peut ouvrir un LEP s\'il remplit la condition de revenu ; rattaché, il ne le peut pas.',
       'Non simulés : aides CAF et APL, bourses (calculées sur le revenu des parents dans tous les cas), taxe d\'habitation, mutuelle.',
-      'Les revenus de capitaux et les réductions d\'impôt restent chez les parents dans les deux scénarios. La colonne « Personnes à charge » est traitée comme les revenus d\'un seul enfant.'
+      'Les revenus de capitaux et les réductions d\'impôt restent chez les parents dans les deux scénarios. L\'enfant comparé est celui de la colonne « Personne à charge 1 » ; les autres colonnes restent chez les parents.'
     ];
     if (ra.heberge && !forfaitUnitaire) notes.push('Forfait hébergement et nourriture non renseigné pour cette année : compté à 0 €.');
     if (!pos(ra.pension) && !ra.heberge) notes.push('Aucune pension ni hébergement saisis : le scénario séparé suppose que les parents ne déduisent rien.');
