@@ -1,0 +1,1273 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Simulateur d'impôt sur le revenu, niches fiscales et IFI. Le calcul se fait dans le navigateur, hors ligne, sans rien envoyer.">
+<title>Simulateur impôts</title>
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Impôts">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+/* VOICE work : outil d'argent, clair et calme, à la manière des Réglages d'un iPhone
+   IDEA un avis d'impôt refait à la main : un relevé qui se recalcule pendant qu'on bouge les curseurs
+   PICTURE le résultat en grand sur un pavé jaune, la cascade brut, décote, réductions, crédits, net, et la jauge du plafonnement global
+   COLOUR fond blanc, encre #1d1d1f, cartes blanches à ombre douce et sans contour, boutons gris translucides (verre dépoli), bleu #0071e3 pour les actions, vert #34c759 pour les interrupteurs, jaune #ffd84a derrière le seul chiffre clé ; une couleur et une icône par catégorie de niche
+   TYPE police système d'Apple (SF Pro), sinon celle du système ; 700 pour les titres et le chiffre
+   SHAPE grands arrondis, interrupteurs à la iOS légèrement creusés, onglets en contrôle segmenté
+   LAYOUT portable : saisie à gauche, relevé collant à droite ; téléphone : titre, relevé, saisie, barre de résultat translucide en bas */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#000000);--card:light-dark(#ffffff,#1c1c1e);--ink:light-dark(#1d1d1f,#f5f5f7);--mut:light-dark(#636366,#a1a1a6);
+--line:light-dark(rgba(60,60,67,.13),rgba(84,84,88,.6));--panel:light-dark(#f5f5f7,#2c2c2e);
+--fill:light-dark(rgba(120,120,128,.12),rgba(118,118,128,.24));--fill2:light-dark(rgba(120,120,128,.2),rgba(118,118,128,.36));
+--segon:light-dark(#ffffff,#636366);--swoff:light-dark(#e3e3e8,#39393d);--tr:light-dark(#e5e5ea,#3a3a3c);
+--sh1:light-dark(rgba(0,0,0,.05),rgba(0,0,0,.6));--sh2:light-dark(rgba(16,24,40,.08),rgba(0,0,0,.5));--hair:light-dark(rgba(0,0,0,.05),rgba(255,255,255,.08));
+--shadow:0 0 0 .5px var(--hair),0 1px 2px var(--sh1),0 8px 28px var(--sh2);
+--glass:light-dark(rgba(255,255,255,.84),rgba(28,28,30,.84));--blur:saturate(180%) blur(20px);
+--acc:light-dark(#0071e3,#2997ff);--on:light-dark(#34c759,#30d158);
+--y:#ffd84a;--ok:light-dark(#248a3d,#30d158);--warn:light-dark(#d70015,#ff453a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.47 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue","Segoe UI",Roboto,system-ui,sans-serif;letter-spacing:-.01em;-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3,h4{margin:0;line-height:1.12;letter-spacing:-.022em}
+h1{font-size:clamp(30px,4vw,44px);font-weight:700;letter-spacing:-.035em;text-wrap:balance}
+h2{font-size:22px;font-weight:700}
+h3{font-size:17px;font-weight:600}
+h4{font-size:16px;font-weight:600}
+button,input,select,textarea{font:inherit;color:inherit;letter-spacing:inherit}
+button,a,summary,label,select{touch-action:manipulation}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
+.skip{position:absolute;left:12px;top:-80px;z-index:40;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:600;text-decoration:none}
+.skip:focus{top:max(12px,env(safe-area-inset-top,0px))}
+main:focus{outline:none}
+small{font-size:13px;color:var(--mut)}
+a{color:inherit}
+.band{padding:clamp(20px,3vw,36px) max(4vw,16px,env(safe-area-inset-right,0px)) clamp(20px,3vw,36px) max(4vw,16px,env(safe-area-inset-left,0px))}
+header.band{padding-top:max(clamp(20px,3vw,36px),env(safe-area-inset-top,0px))}
+.top{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:flex-end;justify-content:space-between}
+.top p{margin:6px 0 0;color:var(--mut);max-width:62ch}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:inline-flex;border-radius:11px;padding:2px;background:var(--fill)}
+.seg button{border:0;background:transparent;padding:7px 14px;border-radius:9px;cursor:pointer;min-height:44px;font-weight:600;font-size:15px;white-space:nowrap;transition:background .15s}
+.seg button[aria-pressed=true]{background:var(--segon);box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04)}
+.btn{display:inline-flex;align-items:center;gap:6px;border:0;background:var(--fill);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-radius:999px;padding:8px 16px;min-height:44px;cursor:pointer;font-weight:600;font-size:15px;text-decoration:none;white-space:nowrap;transition:background .15s,transform .1s}
+.btn svg{color:var(--acc)}
+.btn:hover,.pm:hover,.chip:hover{background:var(--fill2)}
+.btn:active,.pm:active,.chip:active{transform:scale(.97)}
+.seg button:hover:not([aria-pressed=true]){background:var(--fill)}
+.btn svg,.tab svg{width:18px;height:18px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.app{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(330px,1fr);gap:28px;align-items:start;padding-top:8px}
+.side{position:sticky;top:12px;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:auto;display:grid;gap:20px;padding:4px 4px 12px;margin:-4px;scrollbar-width:thin}
+.tabs{display:flex;gap:2px;overflow-x:auto;background:var(--fill);border-radius:12px;padding:3px;margin-bottom:18px;scrollbar-width:none;width:max-content;max-width:100%}
+.tab{display:inline-flex;align-items:center;gap:7px;border:0;background:none;padding:8px 14px;min-height:44px;border-radius:9px;cursor:pointer;font-weight:600;font-size:15px;color:var(--mut);white-space:nowrap;flex:none;transition:background .15s,color .15s}
+.tab:hover{color:var(--ink)}
+.tab[aria-selected=true]{color:var(--ink);background:var(--segon);box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04)}
+.pnl[hidden]{display:none}
+.grp{border-radius:18px;padding:18px;margin-bottom:16px;background:var(--card);box-shadow:var(--shadow)}
+.grp>h3{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.grp>h3 svg{width:20px;height:20px;color:var(--acc)}
+.grp>p{margin:-6px 0 12px;color:var(--mut);font-size:14px}
+.flds{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px 16px}
+.f{display:grid;gap:5px}
+.f>span{font-size:14px;font-weight:600}
+.f>span b{font-weight:600;font-size:11px;color:var(--mut);background:var(--fill);border-radius:6px;padding:1px 6px;margin-left:6px;letter-spacing:0}
+.f.hide,b[data-iff].hide{display:none}
+.inp{display:flex;align-items:center;gap:6px;border-radius:11px;background:var(--fill);min-height:44px;padding:0 12px;transition:box-shadow .15s}
+.inp svg{width:18px;height:18px;color:var(--mut);flex:none}
+.inp input,.inp select{border:0;background:transparent;width:100%;font-size:16px;padding:9px 0;outline:none;text-align:right;font-variant-numeric:tabular-nums}
+.inp select{text-align:left;cursor:pointer}
+.inp em{font-style:normal;color:var(--mut)}
+.inp:focus-within{outline:none;box-shadow:0 0 0 3px var(--acc)}
+.stp{display:flex;align-items:center;gap:6px}
+.stp input{width:56px;text-align:center;border:0;border-radius:11px;min-height:44px;font-size:16px;background:var(--fill)}
+.pm{width:44px;height:44px;flex:none;border:0;border-radius:50%;background:var(--fill);cursor:pointer;font-size:20px;line-height:1;display:grid;place-items:center;transition:background .15s,transform .1s}
+.chk{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer;font-size:15px;font-weight:500}
+.chk input{-webkit-appearance:none;appearance:none;flex:none;position:relative;width:46px;height:28px;margin:0;border-radius:999px;background:var(--swoff);box-shadow:inset 0 1px 3px rgba(0,0,0,.18),inset 0 -1px 1px rgba(255,255,255,.4);cursor:pointer;transition:background .2s}
+.chk input::before{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.2),0 0 0 .5px rgba(0,0,0,.05);transition:transform .2s}
+.chk input:checked{background:var(--on)}
+.chk input:checked::before{transform:translateX(18px)}
+.chk b{font-weight:600;font-size:11px;color:var(--mut);background:var(--fill);border-radius:6px;padding:1px 6px;letter-spacing:0}
+.gout b.kk{font-weight:600;font-size:11px;color:var(--mut);background:var(--fill);border-radius:6px;padding:1px 6px;margin-left:4px;letter-spacing:0}
+.sub{grid-column:1/-1;border-radius:14px;background:var(--panel);padding:0 14px}
+.sub>summary{cursor:pointer;display:flex;align-items:center;gap:8px;min-height:46px;font-weight:600;font-size:15px;list-style:none}
+.sub>summary::-webkit-details-marker{display:none}
+.sub>summary::after{content:"";margin:0 4px 4px auto;width:8px;height:8px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(45deg);transition:transform .2s;flex:none}
+.sub[open]>summary::after{transform:rotate(-135deg);margin-bottom:0}
+.sub>summary svg{width:18px;height:18px;color:var(--acc);flex:none}
+.sub>p{margin:0 0 10px;color:var(--mut);font-size:14px}
+.sub>.flds{padding-bottom:14px}
+.sub .inp,.sub .stp input{background:var(--card)}
+.flt{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:6px 14px;min-height:44px;background:var(--fill);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);cursor:pointer;font-weight:600;font-size:14px;white-space:nowrap;transition:background .15s,transform .1s}
+.chip svg{width:16px;height:16px;color:var(--c,var(--acc))}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.chip[aria-pressed=true][style*="--c"]{background:color-mix(in srgb,var(--c) 78%,#000);color:#fff}
+.chip[aria-pressed=true] svg{color:currentColor}
+.srch{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.srch .inp{flex:1 1 220px}
+.srch .inp input{text-align:left}
+.cat{margin-bottom:24px}
+.cath{display:flex;align-items:center;gap:10px;padding:6px 2px 12px}
+.cath .ic{width:32px;height:32px;border-radius:8px}
+.cath .ic svg{width:18px;height:18px}
+.cath h3{flex:1;font-size:19px;font-weight:700}
+.cath span{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ic{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:var(--c);color:#fff;flex:none;box-shadow:inset 0 -1px 0 rgba(0,0,0,.08)}
+.ic svg{width:20px;height:20px}
+.nc{border-radius:16px;padding:14px 16px;margin-bottom:12px;background:var(--card);box-shadow:var(--shadow);transition:box-shadow .2s,background .2s}
+.nc.on{background:color-mix(in srgb,var(--c) 5%,var(--card));box-shadow:var(--shadow),inset 0 0 0 1.5px color-mix(in srgb,var(--c) 45%,transparent)}
+.nc.hide{display:none}
+.nh{display:flex;gap:12px;align-items:flex-start}
+.nt{flex:1}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.tg{flex:none;font-size:12px;font-weight:600;background:var(--fill);border-radius:6px;padding:2px 7px;color:var(--mut);white-space:nowrap;letter-spacing:0}
+.tg.k{color:var(--ink);font-variant-numeric:tabular-nums}
+.tg.rb{background:color-mix(in srgb,var(--c) 14%,transparent);color:color-mix(in srgb,var(--c) 65%,var(--ink))}
+.ng{text-align:right;white-space:nowrap}
+.ng b{display:block;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.ng b.z{color:var(--mut);font-weight:600}
+.sl{display:flex;align-items:center;gap:8px;margin-top:10px}
+.trk{flex:1;display:flex;align-items:center;height:44px}
+.trk input{width:100%;-webkit-appearance:none;appearance:none;background:transparent;height:44px;margin:0;cursor:pointer}
+.trk input::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--ink) 35%,transparent) 0 2px,transparent 2px 6px) right top/calc(100% - var(--h,100%)) 100% no-repeat,linear-gradient(to right,var(--c) var(--p,0%),var(--tr) var(--p,0%))}
+.trk input::-moz-range-track{height:6px;border-radius:3px;background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--ink) 35%,transparent) 0 2px,transparent 2px 6px) right top/calc(100% - var(--h,100%)) 100% no-repeat,var(--tr)}
+.trk input::-moz-range-progress{height:6px;border-radius:3px;background:var(--c)}
+.trk input::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-11px;border-radius:50%;background:#fff;border:0;box-shadow:0 0 0 .5px rgba(0,0,0,.06),0 1px 4px rgba(0,0,0,.14),0 6px 13px rgba(0,0,0,.12)}
+.trk input::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:#fff;border:0;box-shadow:0 0 0 .5px rgba(0,0,0,.06),0 1px 4px rgba(0,0,0,.14),0 6px 13px rgba(0,0,0,.12)}
+.mi{width:128px;flex:none}
+.nf{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:13px;color:var(--mut);margin-top:2px}
+.nf .st{color:var(--ink);font-weight:600}
+.perx{display:grid;gap:0;margin-top:8px;padding-top:4px;border-top:1px solid var(--line)}
+.perx .chk{font-size:14px}
+.perx small{display:block;padding-bottom:4px}
+.badge{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:1px 7px;background:var(--y);color:#1d1d1f;margin-left:4px}
+.aide{margin-top:6px;font-size:14px}
+.aide summary{cursor:pointer;color:var(--acc);font-weight:600;min-height:44px;display:flex;align-items:center}
+.aide p{margin:6px 0}
+.aide dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;margin:6px 0 0}
+.aide dt{color:var(--mut)}
+.aide dd{margin:0;overflow-wrap:anywhere}
+.rm{border-radius:22px;padding:20px;display:grid;gap:16px;background:var(--card);box-shadow:var(--shadow)}
+.rh{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.est{font-size:12px;font-weight:600;background:var(--fill);border-radius:999px;padding:3px 10px;color:var(--mut)}
+.slab{background:var(--y);color:#1d1d1f;border-radius:16px;padding:16px 18px}
+.slab small{color:#3b3f2a;font-size:14px;font-weight:600}
+.slab b{display:block;font-size:clamp(44px,6vw,64px);font-weight:700;letter-spacing:-.04em;line-height:1.05;font-variant-numeric:tabular-nums;white-space:nowrap}
+.slab span{font-size:14px;font-weight:500}
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));gap:8px}
+.kp div{background:var(--panel);border-radius:12px;padding:8px 10px}
+.kp b{display:block;font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.02em}
+.cs{display:grid;gap:6px}
+.cr{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) max-content;gap:10px;align-items:center;font-size:14px}
+.cr .bx{position:relative;height:16px}
+.cr .bx i{position:absolute;top:0;bottom:0;border-radius:4px;background:var(--ink)}
+.cr.neg .bx i{background:repeating-linear-gradient(45deg,var(--mut) 0 3px,transparent 3px 6px);outline:1px solid var(--mut);outline-offset:-1px}
+.cr.tot .bx i{background:var(--y);outline:2px solid var(--ink);outline-offset:-2px}
+.cr.tot{font-weight:700}
+.cr b{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.gz{display:grid;gap:6px}
+.gz .bar0{height:10px;border-radius:5px;background:var(--tr);overflow:hidden}
+.gz .bar0 i{display:block;height:100%;background:var(--ink);border-radius:5px;transition:width .2s}
+.gz.over .bar0 i{background:var(--warn)}
+.gz p{margin:0;font-size:14px}
+.line2{display:flex;justify-content:space-between;gap:12px;font-size:15px;border-top:1px solid var(--line);padding-top:10px}
+.line2 b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.wrn{border-radius:12px;padding:10px 12px;background:color-mix(in srgb,var(--warn) 8%,var(--card));font-size:14px}
+.wrn p{margin:0 0 4px}
+.box{border-radius:22px;padding:18px;background:var(--card);box-shadow:var(--shadow)}
+.box h2{font-size:19px;margin-bottom:10px;display:flex;gap:8px;align-items:center}
+.box h2 svg{width:20px;height:20px;color:var(--acc)}
+.pi{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:2px 12px;padding:10px 0;border-top:1px solid var(--line)}
+.pi:first-of-type{border-top:0}
+.pi b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.pi small{grid-column:1/-1}
+.pi button{grid-column:1/-1;justify-self:start;border:0;background:none;padding:4px 0;cursor:pointer;font-weight:600;color:var(--acc);min-height:44px}
+.al{margin:0;padding-left:18px;font-size:14px}
+.al li{margin-bottom:6px}
+.al li.attention{color:var(--warn)}
+details.more{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}
+details.more summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--mut);font-size:13px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.fx{color:var(--mut);font-size:13px}
+.ex{font-size:13px;color:var(--mut);margin:0 0 12px}
+.ifr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:grid;place-items:center;padding:16px;z-index:20}
+.ov[hidden]{display:none}
+.dlg{background:var(--card);border-radius:22px;padding:20px;width:min(640px,100%);display:grid;gap:12px;box-shadow:0 24px 60px rgba(0,0,0,.25)}
+.dlg textarea{width:100%;min-height:220px;border:0;border-radius:12px;padding:10px;font:13px/1.4 ui-monospace,Menlo,monospace;background:var(--fill)}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);text-align:center;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:600;z-index:30;opacity:0;pointer-events:none;transition:opacity .2s;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.toast.on{opacity:1}
+.sbar{display:none}
+.more-acts{position:relative;display:contents}
+.more-list{display:contents}
+#b-more{display:none}
+.err{padding:16px;border:2px solid var(--warn);border-radius:12px;margin:16px}
+/* comparaison de deux scénarios */
+:root{--sa:var(--ink);--sb:light-dark(#0071e3,#2997ff)}
+.btn[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.btn[aria-pressed=true] svg{color:currentColor}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--sc);flex:none}
+.scb,.scq{display:none}
+body.cmp .scb{display:block;position:sticky;top:0;z-index:5;background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);padding:8px 0 10px;margin-bottom:10px;border-bottom:3px solid var(--sc)}
+body.cmp .scq{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.scb>div{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.scb strong{font-size:14px}
+.scb .seg button{display:inline-flex;align-items:center;gap:7px;max-width:15em;overflow:hidden;text-overflow:ellipsis}
+.scb .seg button[aria-pressed=true]{background:var(--sc);color:var(--bg);box-shadow:none}
+.scb .seg button[aria-pressed=true] .dot{background:var(--bg)}
+.scq .nm{flex:0 1 230px}
+.scq .nm input{text-align:left}
+.scq small{font-weight:600;color:var(--ink);margin-left:4px}
+.rm.sc{box-shadow:var(--shadow),inset 0 5px 0 var(--sc)}
+.cmpc{border-radius:22px;padding:20px;display:grid;gap:14px;background:var(--card);box-shadow:var(--shadow)}
+.cmpc[hidden],.sbar [hidden]{display:none}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.tile{background:var(--panel);box-shadow:inset 0 4px 0 var(--sc);border-radius:14px;padding:12px;display:grid;gap:2px}
+.tile small{font-weight:600;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden}
+.tile small span{overflow:hidden;text-overflow:ellipsis}
+.tile b{font-size:clamp(26px,3vw,36px);font-weight:700;letter-spacing:-.035em;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tile>span{font-size:13px;color:var(--mut)}
+.tile.win{background:var(--y);color:#1d1d1f}
+.tile.win small,.tile.win>span{color:#3b3f2a}
+.ver{margin:0;font-size:15px}
+.ver small{display:block;margin-top:4px}
+.ct td:first-child{color:var(--ink)}
+.ct tr.b td,.gout tr.b td{font-weight:700;border-bottom:2px solid var(--ink)}
+td.up{color:var(--ok);font-weight:700}
+td.dn{color:var(--warn);font-weight:700}
+.ct th .dot{margin-right:4px;vertical-align:-1px}
+@media (max-width:900px){
+.app{grid-template-columns:minmax(0,1fr)}
+.side{display:contents}
+html{scroll-padding-bottom:100px}
+.inputs{order:1}
+.cmpc{order:2}
+.rm{order:3}
+.more-acts{display:block}
+#b-more{display:inline-flex}
+.more-list{display:none;position:absolute;right:0;top:calc(100% + 8px);z-index:25;min-width:220px;background:var(--card);border-radius:16px;padding:6px;box-shadow:0 0 0 .5px var(--hair),0 12px 36px rgba(0,0,0,.22);flex-direction:column;align-items:stretch;gap:2px}
+.more-acts.open .more-list{display:flex}
+.more-list .btn{background:transparent;justify-content:flex-start;border-radius:11px;-webkit-backdrop-filter:none;backdrop-filter:none}
+.more-list .btn:hover{background:var(--fill)}
+.sbar>div{min-width:0}
+.sbar small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:8.5em}
+body.cmp .sbar b{font-size:19px}
+.more2,#pasbox,#yrbox{order:4}
+.sbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:10;gap:14px;align-items:center;justify-content:space-between;background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);color:var(--ink);padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));box-shadow:0 -.5px 0 var(--line)}
+.sbar small{color:var(--mut);display:block;font-weight:600}
+.sbar b{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.02em}
+.sbar a{background:var(--acc);color:light-dark(#fff,#000)}
+body{padding-bottom:84px}
+.ifr{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:600px){
+.mi{width:108px}
+.sl{flex-wrap:wrap}
+.trk{flex:1 1 100%;order:-1}
+.cr{grid-template-columns:minmax(0,8.5em) minmax(0,1fr) max-content;font-size:13px}
+.nh .ic{display:none}
+.grp{padding:16px}
+}
+.gout:empty{display:none}
+.gout{margin-top:14px;padding-top:14px;border-top:1px solid var(--line);display:grid;gap:12px}
+.gout .duo .tile b{font-size:clamp(22px,2.6vw,30px)}
+.gout table{font-size:14px}
+.ver b{font-weight:700}
+.mini{display:grid;gap:10px}
+.mini .kp b{font-size:17px}
+.mini p{margin:0;font-size:14px}
+.solde{border-radius:14px;padding:12px 14px;background:var(--panel);display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:15px}
+.solde b{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.02em}
+.solde.rb b{color:var(--ok)}
+td.cur,tr.cur td{font-weight:700}
+#print{display:none}
+@media print{
+body>*:not(#print){display:none!important}
+#print{display:block;color:#000;font:12pt/1.45 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
+#print h1{font-size:18pt;margin:0 0 4px}#print h2{font-size:13pt;margin:16px 0 6px;break-after:avoid}
+#print table{width:100%;border-collapse:collapse;break-inside:avoid}#print td{border-bottom:1px solid #ccc;padding:3px 4px}#print td.n{text-align:right;white-space:nowrap}
+#print p,#print li{margin:0 0 4px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (prefers-reduced-transparency:reduce){.btn,.chip,.sbar,body.cmp .scb{-webkit-backdrop-filter:none;backdrop-filter:none}.sbar,body.cmp .scb{background:var(--card)}}
+</style>
+</head>
+<body>
+<a class="skip" href="#app">Aller à la saisie</a>
+<header class="band top">
+  <div>
+    <h1>Simulateur impôts</h1>
+    <p>Impôt sur le revenu, niches fiscales et IFI. Bouge un curseur, l'impôt se recalcule tout de suite. Estimation personnelle, pas un avis d'imposition.</p>
+  </div>
+  <div class="acts">
+    <div class="seg" id="years" role="group" aria-label="Année de revenus"></div>
+    <button class="btn" id="b-cmp" type="button" aria-pressed="false" title="Comparer deux scénarios côte à côte"><i data-lucide="columns-2"></i>Comparer A et B</button>
+    <button class="btn" id="b-undo" type="button" title="Annuler la dernière modification"><i data-lucide="undo-2"></i>Annuler</button>
+    <button class="btn" id="b-recap" type="button" title="Copier un récapitulatif lisible du calcul"><i data-lucide="file-text"></i>Copier le récap</button>
+    <div class="more-acts" id="more-acts">
+      <button class="btn" id="b-more" type="button" aria-expanded="false" aria-controls="more-list"><i data-lucide="ellipsis"></i>Plus</button>
+      <div class="more-list" id="more-list">
+        <button class="btn" id="b-ex" type="button"><i data-lucide="sparkles"></i>Exemple</button>
+        <button class="btn" id="b-reset" type="button"><i data-lucide="rotate-ccw"></i>Tout à zéro</button>
+        <button class="btn" id="b-print" type="button" hidden title="Imprimer ou enregistrer en PDF"><i data-lucide="printer"></i>Imprimer / PDF</button>
+        <button class="btn" id="b-copy" type="button"><i data-lucide="copy"></i>Copier mes données</button>
+        <button class="btn" id="b-imp" type="button"><i data-lucide="clipboard-paste"></i>Importer</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="band app" id="app" tabindex="-1">
+  <section class="inputs" aria-label="Saisie">
+    <p class="ex" id="exline" hidden>Données d'exemple (couple marié, 2 enfants, quelques niches) : remplace-les par les tiennes ou clique sur « Tout à zéro ».</p>
+    <div class="scb" id="scb"><div><strong>Tu modifies</strong><div class="seg" id="sc-seg" role="group" aria-label="Scénario à modifier"></div></div></div>
+    <div class="scq" id="scq">
+      <label class="inp nm"><i data-lucide="pencil"></i><input id="sc-nom" maxlength="24" autocomplete="off" aria-label="Nom du scénario en cours"></label>
+      <small>Préparer B à partir de A</small>
+      <button type="button" class="chip" data-q="copie">B = A</button>
+      <button type="button" class="chip" data-q="per">B = A + PER au plafond</button>
+      <button type="button" class="chip" data-q="bareme" id="q-bareme">B = A au barème</button>
+      <button type="button" class="chip" data-q="annee" id="q-annee">B = A, autre année</button>
+    </div>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="pnl" id="p-foyer" role="tabpanel" aria-labelledby="t-foyer"></div>
+    <div class="pnl" id="p-revenus" role="tabpanel" aria-labelledby="t-revenus" hidden></div>
+    <div class="pnl" id="p-capitaux" role="tabpanel" aria-labelledby="t-capitaux" hidden></div>
+    <div class="pnl" id="p-niches" role="tabpanel" aria-labelledby="t-niches" hidden>
+      <div class="srch">
+        <label class="inp"><i data-lucide="search"></i><input id="q" type="search" placeholder="Chercher une niche, une case (7DB), un mot" aria-label="Chercher une niche"></label>
+        <button class="chip" id="onlyon" type="button" aria-pressed="false">Seulement celles remplies</button>
+      </div>
+      <div class="flt" id="cats" role="group" aria-label="Catégories"></div>
+      <div id="niches"></div>
+    </div>
+    <div class="pnl" id="p-ifi" role="tabpanel" aria-labelledby="t-ifi" hidden></div>
+  </section>
+
+  <aside class="side" aria-label="Résultat">
+    <section class="cmpc" id="cmp" hidden aria-label="Comparaison des deux scénarios">
+      <div class="rh"><h2>Comparaison</h2><span class="est">Estimation</span></div>
+      <div class="duo">
+        <div class="tile" id="cA" style="--sc:var(--sa)"><small><i class="dot"></i><span id="cA-n">Scénario A</span></small><b id="cA-v">0 €</b><span id="cA-y"></span></div>
+        <div class="tile" id="cB" style="--sc:var(--sb)"><small><i class="dot"></i><span id="cB-n">Scénario B</span></small><b id="cB-v">0 €</b><span id="cB-y"></span></div>
+      </div>
+      <p class="ver" id="c-ver"></p>
+      <div class="scroll"><table class="ct"><thead><tr><th>Poste</th><th class="n"><i class="dot" style="--sc:var(--sa)"></i>A</th><th class="n"><i class="dot" style="--sc:var(--sb)"></i>B</th><th class="n">B − A</th></tr></thead><tbody id="c-rows"></tbody></table></div>
+      <small>Clique sur A ou B au-dessus des onglets pour modifier l'un ou l'autre. L'IFI est commun aux deux scénarios.</small>
+    </section>
+    <section class="rm" id="rm">
+      <div class="rh"><h2 id="r-an">Revenus 2025</h2><span class="est">Estimation</span></div>
+      <div id="r-warn"></div>
+      <div class="slab"><small id="r-lbl">Impôt sur le revenu à payer</small><b id="r-net">0 €</b><span id="r-sub"></span></div>
+      <div class="kp">
+        <div><small>Taux marginal</small><b id="k-tmi">0 %</b></div>
+        <div><small>Taux moyen</small><b id="k-tm">0 %</b></div>
+        <div><small>Parts</small><b id="k-parts">1</b></div>
+        <div><small>Revenu imposable</small><b id="k-rni">0 €</b></div>
+      </div>
+      <div><h3 style="margin-bottom:8px">Du brut au net</h3><div class="cs" id="casc"></div></div>
+      <div class="gz" id="gz">
+        <h3>Plafonnement global des niches</h3>
+        <div class="bar0"><i id="gz-i" style="width:0"></i></div>
+        <p id="gz-t"></p>
+      </div>
+      <div class="line2"><span>Prélèvements sociaux (capital, foncier, meublés)</span><b id="r-ps">0 €</b></div>
+      <div class="line2" style="border:0;padding-top:0"><span>Avance de 60 % versée en janvier</span><b id="r-av">0 €</b></div>
+    </section>
+    <section class="box" id="pasbox">
+      <h2><i data-lucide="calendar-clock"></i>Prélèvement à la source</h2>
+      <div id="pas-r"><small>Calcul en cours…</small></div>
+    </section>
+    <section class="box" id="yrbox">
+      <h2><i data-lucide="calendar-range"></i>Même dossier, autre année</h2>
+      <div id="yr-r"><small>Calcul en cours…</small></div>
+    </section>
+    <section class="box more2" id="more">
+      <h2><i data-lucide="lightbulb"></i>Pistes pour payer moins</h2>
+      <div id="pistes"><small>Calcul en cours…</small></div>
+      <details class="more" id="d-al"><summary>Alertes et remarques (<span id="n-al">0</span>)</summary><ul class="al" id="alertes"></ul></details>
+      <details class="more"><summary>Calcul pas à pas</summary><div class="scroll"><table><thead><tr><th>Étape</th><th class="n">Montant</th><th>Comment</th></tr></thead><tbody id="etapes"></tbody></table></div></details>
+      <details class="more"><summary>Détail des niches utilisées</summary><div class="scroll"><table><thead><tr><th>Niche</th><th class="n">Saisi</th><th class="n">Avantage</th><th class="n">Retenu</th><th class="n">Perdu</th></tr></thead><tbody id="tn"></tbody></table></div></details>
+      <details class="more"><summary>Revenus retenus</summary><div class="scroll"><table><thead><tr><th>Revenu</th><th class="n">Brut</th><th class="n">Abattement</th><th class="n">Net</th></tr></thead><tbody id="trev"></tbody></table></div></details>
+    </section>
+  </aside>
+</main>
+
+<div class="sbar" id="sbar"><div><small id="s-l1">Impôt net</small><b id="s-net">0 €</b></div><div><small id="s-l2">TMI</small><b id="s-tmi">0 %</b></div><div id="s-x" hidden><small>B − A</small><b id="s-dx">0 €</b></div><a class="btn" href="#rm" id="s-go">Détail</a></div>
+<div class="ov" id="ov" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="ov-t"><h2 id="ov-t">Importer des données</h2><p style="margin:0" id="ov-p"></p><textarea id="ov-txt" aria-labelledby="ov-t"></textarea><div class="acts"><button class="btn" id="ov-ok" type="button">Importer</button><button class="btn" id="ov-no" type="button">Fermer</button></div><small id="ov-err"></small></div></div>
+<div class="toast" id="toast" role="status"></div>
+<div class="sr" id="live" role="status" aria-atomic="true"></div>
+<div id="print" aria-hidden="true"></div>
+
+<script src="parametres.js"></script>
+<script src="moteur.js"></script>
+<script>
+{
+const F = window.FISC, M = window.Moteur;
+const $ = (s, r) => (r || document).querySelector(s);
+const NF = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
+const eur = n => (n < 0 ? '−' : '') + NF.format(Math.abs(Math.round(+n || 0))) + ' €';
+const pct = x => String(Math.round((+x || 0) * 1000) / 10).replace('.', ',') + ' %';
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = s => { const v = parseFloat(String(s).replace(/[\s  €]/g, '').replace(',', '.')); return isFinite(v) ? v : 0; };
+const clone = o => JSON.parse(JSON.stringify(o));
+const KEY = 'simu-impots-v1';
+
+if (!F || !M) {
+  document.getElementById('app').innerHTML = '<div class="err">Le moteur de calcul n\'a pas pu se charger (parametres.js ou moteur.js manquant).</div>';
+} else {
+
+const CAT = {
+  'famille': { c: '#0ca678', i: 'baby' },
+  'emploi-domicile': { c: '#1c7ed6', i: 'house' },
+  'dons': { c: '#d6336c', i: 'heart-handshake' },
+  'retraite': { c: '#7048e8', i: 'piggy-bank' },
+  'immobilier': { c: '#a0522d', i: 'building-2' },
+  'entreprises': { c: '#f76707', i: 'rocket' },
+  'outre-mer': { c: '#1098ad', i: 'waves' },
+  'forets-patrimoine': { c: '#5c940d', i: 'trees' },
+  'dependance-sante': { c: '#e03131', i: 'heart-pulse' },
+  'logement-energie': { c: '#b8860b', i: 'zap' },
+  'divers': { c: '#868e96', i: 'shapes' }
+};
+const catOf = id => CAT[id] || CAT.divers;
+const catName = id => ((F.CATEGORIES || []).find(c => c.id === id) || { nom: id }).nom;
+
+const SIT = [['celibataire', 'Célibataire'], ['marie', 'Marié(e)'], ['pacse', 'Pacsé(e)'], ['divorce', 'Divorcé(e) ou séparé(e)'], ['veuf', 'Veuf ou veuve']];
+const FOYER = [
+  { h: 'Situation', i: 'users', f: [
+    { p: 'foyer.situation', l: 'Situation de famille', t: 'sel', o: SIT },
+    { p: 'foyer.parentIsole', l: 'Parent isolé', t: 'c', k: 'T' },
+    { p: 'foyer.caseL', l: 'A élevé seul un enfant pendant 5 ans', t: 'c', k: 'L' },
+    { p: 'foyer.invalide1', l: 'Invalidité, déclarant 1', t: 'c', k: 'P' },
+    { p: 'foyer.invalide2', l: 'Invalidité, déclarant 2', t: 'c', k: 'F', d2: 1 },
+    { p: 'foyer.ancienCombattant1', l: 'Ancien combattant, déclarant 1', t: 'c', k: 'W' },
+    { p: 'foyer.ancienCombattant2', l: 'Ancien combattant, déclarant 2', t: 'c', k: 'S', d2: 1 },
+    { p: 'foyer.age65_1', l: 'Déclarant 1 a 65 ans ou plus', t: 'c' },
+    { p: 'foyer.age65_2', l: 'Déclarant 2 a 65 ans ou plus', t: 'c', d2: 1 }
+  ]},
+  { h: 'Domicile fiscal', i: 'map-pin', d: 'Lieu de résidence au 31 décembre. En Guadeloupe, Martinique et à La Réunion, l\'impôt est réduit de 30 % (2 450 € au plus) ; en Guyane et à Mayotte, de 40 % (4 050 € au plus). Saint-Martin, Saint-Barthélemy, Saint-Pierre-et-Miquelon, la Polynésie, la Nouvelle-Calédonie et Wallis-et-Futuna ont leur propre impôt : non simulés ici.', f: [
+    { p: 'foyer.zone', l: 'Domicile au 31/12', t: 'sel', o: [['metropole', 'Métropole'], ['gmr', 'Guadeloupe, Martinique, Réunion'], ['guyaneMayotte', 'Guyane, Mayotte']] }
+  ]},
+  { h: 'Personnes à charge', i: 'baby', f: [
+    { p: 'foyer.enfants', l: 'Enfants à charge', t: 'n', k: 'F' },
+    { p: 'foyer.enfantsAlternes', l: 'Enfants en résidence alternée', t: 'n', k: 'H' },
+    { p: 'foyer.enfantsInvalides', l: 'Dont enfants invalides', t: 'n', k: 'G' },
+    { p: 'foyer.enfantsAlternesInvalides', l: 'Dont alternés invalides', t: 'n', k: 'I' },
+    { p: 'foyer.invalidesACharge', l: 'Autres invalides vivant au foyer', t: 'n', k: 'R' },
+    { p: 'foyer.rattachesMaries', l: 'Enfants majeurs mariés rattachés', t: 'n', k: 'N' },
+    { p: 'foyer.enfantsMajeursRattachables', l: 'Enfants majeurs rattachables (comparaison)', t: 'n' }
+  ]},
+  { h: 'Âge et scolarité des enfants', i: 'graduation-cap', d: 'Sert à la garde des moins de 6 ans et à la réduction pour frais de scolarité.', f: [
+    { p: 'foyer.enfantsMoins6', l: 'Enfants de moins de 6 ans', t: 'n' },
+    { p: 'foyer.enfantsCollege', l: 'Au collège', t: 'n', k: '7EA' },
+    { p: 'foyer.enfantsLycee', l: 'Au lycée', t: 'n', k: '7EC' },
+    { p: 'foyer.enfantsSup', l: 'Dans le supérieur', t: 'n', k: '7EF' }
+  ]},
+  { h: 'Enfant majeur : rattaché ou seul ?', i: 'git-compare', out: 'ra-out', d: 'Compare deux façons de déclarer un enfant majeur : rattaché au foyer (il compte dans les enfants à charge, ses revenus vont dans la colonne « Personnes à charge » de l\'onglet Revenus), ou seul avec sa propre déclaration et une pension déduite par les parents. Le total des deux foyers est comparé.', f: [
+    { p: 'rattachement.pension', l: 'Pension versée s\'il déclare seul (par an)', t: 'm', k: '6EL' },
+    { p: 'rattachement.heberge', l: 'Il vit chez ses parents (hébergement et nourriture comptés au forfait)', t: 'c' },
+    { p: 'rattachement.superieur', l: 'Il fait des études supérieures (compté dans 7EF)', t: 'c' }
+  ]}
+];
+const pers = (k, nom, cs) => ({ h: nom, i: 'briefcase', who: k, f: [
+  { p: `revenus.${k}.salaires`, l: 'Salaires nets imposables', t: 'm', k: cs[0] },
+  { p: `revenus.${k}.heuresSup`, l: 'Heures sup exonérées', t: 'm', k: cs[1] },
+  { p: `revenus.${k}.pensions`, l: 'Pensions et retraites', t: 'm', k: cs[2] },
+  { p: `revenus.${k}.fraisReelsOption`, l: 'Option pour les frais réels', t: 'c' },
+  { p: `revenus.${k}.fraisReels`, l: 'Frais réels', t: 'm', k: cs[3], iff: `revenus.${k}.fraisReelsOption` },
+  { p: `revenus.${k}.apprenti`, l: 'Apprenti (salaire exonéré en partie)', t: 'c' },
+  { p: `revenus.${k}.etudiant`, l: 'Étudiant de moins de 26 ans (job)', t: 'c' },
+  { t: 'sub', l: 'Activité indépendante (micro-entreprise, BNC)', i: 'store', d: 'Chiffre d\'affaires brut : le simulateur applique l\'abattement forfaitaire du régime micro. Cases de la 2042-C-PRO.', f: [
+    { p: `revenus.${k}.microBicVente`, l: 'Micro-BIC, ventes de marchandises', t: 'm', k: cs[4] },
+    { p: `revenus.${k}.microBicServices`, l: 'Micro-BIC, prestations de services', t: 'm', k: cs[5] },
+    { p: `revenus.${k}.microBnc`, l: 'Micro-BNC professionnel, recettes', t: 'm', k: cs[6] },
+    { p: `revenus.${k}.microBncNonPro`, l: 'BNC non professionnels (micro), recettes', t: 'm', k: cs[7] },
+    { p: `revenus.${k}.bncControle`, l: 'BNC professionnel, déclaration contrôlée : bénéfice net (2035)', t: 'm', k: cs[9] },
+    { p: `revenus.${k}.bncDeficit`, l: 'BNC professionnel, déclaration contrôlée : déficit (2035)', t: 'm', k: cs[10] },
+    { p: `revenus.${k}.versementLiberatoire`, l: `Versement libératoire (cases ${cs[8]})`, t: 'c' }
+  ]}
+]});
+const REVENUS = [
+  pers('d1', 'Déclarant 1', ['1AJ', '1GH', '1AS', '1AK', '5KO', '5KP', '5HQ', '5KU', '5TA 5TB 5TE', '5QC', '5QE']),
+  pers('d2', 'Déclarant 2', ['1BJ', '1HH', '1BS', '1BK', '5LO', '5LP', '5IQ', '5LU', '5UA 5UB 5UE', '5RC', '5RE']),
+  pers('pac', 'Personnes à charge', ['1CJ', '1IH', '1CS', '1CK', '5MO', '5MP', '5JQ', '5MU', '5VA 5VB 5VE', '5SC', '5SE']),
+  { h: 'Location meublée (LMNP)', i: 'bed-double', d: 'Micro-BIC : recettes brutes, le simulateur applique l\'abattement. Réel : recettes, charges et amortissements de la liasse 2031 ; l\'amortissement ne peut pas créer de déficit, le surplus est reporté.', f: [
+    { p: 'revenus.meubleRegime', l: 'Régime', t: 'sel', o: [['micro', 'Micro-BIC'], ['reel', 'Réel (liasse 2031)']] },
+    { p: 'revenus.meubleClasse', l: 'Meublé longue durée ou tourisme classé, recettes', t: 'm', iff: 'revenus.meubleRegime=micro' },
+    { p: 'revenus.meubleNonClasse', l: 'Meublé de tourisme non classé, recettes', t: 'm', iff: 'revenus.meubleRegime=micro' },
+    { p: 'revenus.lmnpReel.recettes', l: 'Loyers encaissés', t: 'm', iff: 'revenus.meubleRegime=reel' },
+    { p: 'revenus.lmnpReel.charges', l: 'Charges déductibles (intérêts, taxe foncière, assurance, gestion…)', t: 'm', iff: 'revenus.meubleRegime=reel' },
+    { p: 'revenus.lmnpReel.amortissements', l: 'Amortissements de l\'année (bien et mobilier)', t: 'm', iff: 'revenus.meubleRegime=reel' },
+    { p: 'revenus.lmnpReel.deficitsAnterieurs', l: 'Déficits LMNP des 10 années précédentes', t: 'm', iff: 'revenus.meubleRegime=reel' }
+  ]},
+  { h: 'Revenus exceptionnels', i: 'zap', d: 'Revenu qui ne se renouvelle pas chaque année (prime de départ, indemnité imposable…). Système du quotient : on ajoute un quart du revenu, on calcule le supplément d\'impôt et on le multiplie par 4, ce qui évite de sauter de tranche.', f: [
+    { p: 'revenus.exceptionnels', l: 'Montant net imposable', t: 'm', k: '0XX' }
+  ]},
+  { h: 'Revenus fonciers', i: 'building-2', out: 'fo-out', d: 'Au réel, saisis les loyers, les charges et les intérêts : le simulateur fait le calcul de la 2044 et donne en bas les cases à reporter sur la 2042 (4BA, 4BB, 4BC, 4BD).', f: [
+    { p: 'foncier.regime', l: 'Régime', t: 'sel', o: [['micro', 'Micro-foncier'], ['reel', 'Régime réel']] },
+    { p: 'foncier.recettes', l: 'Loyers encaissés', t: 'm', k: '4BE', kiff: 'foncier.regime=micro' },
+    { p: 'foncier.charges', l: 'Charges déductibles', t: 'm', iff: 'foncier.regime=reel' },
+    { p: 'foncier.interets', l: 'Intérêts d\'emprunt', t: 'm', iff: 'foncier.regime=reel' },
+    { p: 'foncier.deficitsAnterieurs', l: 'Déficits fonciers antérieurs', t: 'm', k: '4BD' },
+    { p: 'foncier.renovationEnergetique', l: 'Travaux de rénovation énergétique (plafond 21 400 €)', t: 'c', iff: 'foncier.regime=reel' }
+  ]},
+  { h: 'Charges et plafonds', i: 'receipt', d: 'Plafond PER : recopie celui de ton avis d\'impôt (il inclut les reports des 3 années précédentes). Laissé vide, il est estimé sur tes revenus d\'activité, avec la case « aucun versement » de la carte PER.', f: [
+    { p: 'charges.plafondPer1', l: 'Plafond PER disponible, déclarant 1', t: 'm', nul: 1 },
+    { p: 'charges.plafondPer2', l: 'Plafond PER disponible, déclarant 2', t: 'm', nul: 1, d2: 1 },
+    { p: 'charges.perMutualisation', l: 'Mutualiser les plafonds PER du couple', t: 'c', k: '6QR', d2: 1 },
+    { p: 'charges.deficitsGlobauxAnterieurs', l: 'Déficits globaux antérieurs', t: 'm' },
+    { p: 'revenus.deficitsBncNonProAnterieurs', l: 'Déficits BNC non professionnels des 6 années précédentes', t: 'm' },
+    { p: 'charges.emploiDomicile1reAnnee', l: 'Emploi à domicile, première année d\'emploi', t: 'c', k: '7DQ' },
+    { p: 'charges.emploiDomicileInvalidite', l: 'Emploi à domicile, invalidité (plafond 20 000 €)', t: 'c', k: '7DG' }
+  ]},
+  { h: 'Prélèvement à la source', i: 'calendar-clock', out: 'pas-out', d: 'Pour connaître le solde de septembre : ce qui a déjà été prélevé dans l\'année (bulletins de paie, acomptes) et l\'avance reçue en janvier. Sans saisie, le simulateur donne seulement le taux du foyer.', f: [
+    { p: 'pas.preleve', l: 'Total prélevé à la source sur l\'année', t: 'm' },
+    { p: 'pas.avanceRecue', l: 'Avance reçue en janvier sur les réductions et crédits', t: 'm' }
+  ]}
+];
+const CAPITAUX = [
+  { h: 'Revenus de placements', i: 'landmark', f: [
+    { p: 'capitaux.dividendes', l: 'Dividendes', t: 'm', k: '2DC' },
+    { p: 'capitaux.interets', l: 'Intérêts et produits de placement', t: 'm', k: '2TR' },
+    { p: 'capitaux.acompte2CK', l: 'Acompte déjà prélevé (12,8 %)', t: 'm', k: '2CK' },
+    { p: 'capitaux.csgDeductible', l: 'Base de CSG déductible', t: 'm', k: '2BH' },
+    { p: 'capitaux.optionBareme', l: 'Option pour le barème progressif', t: 'c', k: '2OP' }
+  ]},
+  { h: 'Plus-values', i: 'trending-up', f: [
+    { p: 'capitaux.plusValues', l: 'Plus-values de valeurs mobilières', t: 'm', k: '3VG' },
+    { p: 'capitaux.abattementDureeDetention', l: 'Abattement pour durée de détention', t: 'm', k: '3SG' },
+    { p: 'capitaux.crypto', l: 'Plus-values sur crypto-actifs', t: 'm', k: '3AN' }
+  ]},
+  { h: 'Assurance-vie', i: 'shield', f: [
+    { p: 'capitaux.assuranceVie', l: 'Produits d\'un contrat de plus de 8 ans', t: 'm' },
+    { p: 'capitaux.assuranceVieApres2017Plus150k', l: 'Versements après le 27/09/2017 au-delà de 150 000 €', t: 'c' }
+  ]},
+  { h: 'Plus-value immobilière (vente d\'un bien)', i: 'house', out: 'pv-out', d: 'Impôt payé chez le notaire le jour de la vente, à part de l\'avis d\'impôt. Le montant imposable s\'ajoute seulement au revenu fiscal de référence.', f: [
+    { p: 'pvImmo.residencePrincipale', l: 'C\'est ma résidence principale (exonérée)', t: 'c' },
+    { p: 'pvImmo.prixCession', l: 'Prix de vente', t: 'm', iff: '!pvImmo.residencePrincipale' },
+    { p: 'pvImmo.fraisCession', l: 'Frais de vente à ta charge (diagnostics, agence)', t: 'm', iff: '!pvImmo.residencePrincipale' },
+    { p: 'pvImmo.prixAcquisition', l: 'Prix d\'achat', t: 'm', iff: '!pvImmo.residencePrincipale' },
+    { p: 'pvImmo.fraisAcquisition', l: 'Frais d\'achat réels (vide : forfait de 7,5 %)', t: 'm', nul: 1, iff: '!pvImmo.residencePrincipale' },
+    { p: 'pvImmo.travaux', l: 'Travaux réels, avec factures', t: 'm', iff: '!pvImmo.residencePrincipale' },
+    { p: 'pvImmo.forfaitTravaux', l: 'Forfait travaux de 15 % (détention de plus de 5 ans)', t: 'c', iff: '!pvImmo.residencePrincipale' },
+    { p: 'pvImmo.annees', l: 'Années de détention pleines', t: 'n', iff: '!pvImmo.residencePrincipale' }
+  ]}
+];
+const IFI = [
+  { h: 'Patrimoine immobilier au 1er janvier', i: 'landmark', f: [
+    { p: 'ifi.residencePrincipale', l: 'Résidence principale (valeur vénale)', t: 'm' },
+    { p: 'ifi.autresImmeubles', l: 'Autres biens immobiliers', t: 'm' },
+    { p: 'ifi.nuePropriete', l: 'Nue-propriété taxable (art. 669)', t: 'm' },
+    { p: 'ifi.partsSciScpi', l: 'SCI et SCPI, part immobilière', t: 'm' },
+    { p: 'ifi.ucImmobilieres', l: 'UC immobilières d\'assurance-vie', t: 'm' },
+    { p: 'ifi.boisForetsGfa', l: 'Bois, forêts, GFA (exonérés à 75 %)', t: 'm' }
+  ]},
+  { h: 'Dettes déductibles', i: 'receipt', f: [
+    { p: 'ifi.dettesRP', l: 'Emprunts de la résidence principale', t: 'm' },
+    { p: 'ifi.autresDettes', l: 'Autres emprunts immobiliers', t: 'm' },
+    { p: 'ifi.taxesFoncieres', l: 'Taxes foncières dues', t: 'm' },
+    { p: 'ifi.integrerIfiAuPassif', l: 'Ajouter l\'IFI théorique au passif (hypothèse du cas du groupe)', t: 'c' }
+  ]},
+  { h: 'Plafonnement à 75 % des revenus', i: 'scale', f: [
+    { p: 'ifi.revenusPlafonnement', l: 'Revenus de l\'année précédente', t: 'm' },
+    { p: 'ifi.irPlafonnement', l: 'IR et prélèvements de l\'année précédente', t: 'm' }
+  ]}
+];
+
+/* ---------- état ---------- */
+const S = { d: null, ifi: null, tab: 'niches', cat: 'all', only: false, q: '', ex: false, cmp: false, cur: 'A', sc: { A: null, B: null }, nom: { A: 'Scénario A', B: 'Scénario B' } };
+const undo = [];
+let R = null, gains = {};
+/* S.d est toujours le scénario en cours de saisie ; l'autre attend dans S.sc */
+const scen = k => k === S.cur ? S.d : S.sc[k];
+const autre = k => k === 'A' ? 'B' : 'A';
+const nomSc = k => (S.nom[k] || '').trim() || 'Scénario ' + k;
+const couleurSc = k => k === 'B' ? 'var(--sb)' : 'var(--sa)';
+const MICRO_ANCIENS = ['microBicVente', 'microBicServices', 'microBnc', 'versementLiberatoire'];
+function dossierDe(s) {
+  const d = merge(M.dossierVide((s && s.annee) || '2025'), s || {}), r = d.revenus;
+  if (r && MICRO_ANCIENS.some(k => k in r)) { // ancienne sauvegarde : micro du foyer passé au déclarant 1
+    const n = M.normaliser(s).revenus.d1;
+    MICRO_ANCIENS.forEach(k => { r.d1[k] = n[k]; delete r[k]; });
+  }
+  return d;
+}
+
+function merge(base, src) {
+  if (!src || typeof src !== 'object') return base;
+  for (const k of Object.keys(src)) {
+    const b = base[k], v = src[k];
+    if (b && typeof b === 'object' && !Array.isArray(b) && v && typeof v === 'object') merge(b, v);
+    else base[k] = v;
+  }
+  return base;
+}
+const emptyIfi = an => (M.ifiVide ? M.ifiVide(an) : { residencePrincipale: 0, autresImmeubles: 0, partsSciScpi: 0, ucImmobilieres: 0, nuePropriete: 0, boisForetsGfa: 0, dettesRP: 0, autresDettes: 0, taxesFoncieres: 0, integrerIfiAuPassif: false, dons: 0, revenusPlafonnement: 0, irPlafonnement: 0 });
+const root = p => p.startsWith('ifi.') ? [S.ifi, p.slice(4)] : [S.d, p];
+function get(p) { const [o, q] = root(p); return q.split('.').reduce((a, k) => (a == null ? undefined : a[k]), o); }
+function set(p, v) { const [o, q] = root(p); const ks = q.split('.'); let a = o; for (let i = 0; i < ks.length - 1; i++) { if (a[ks[i]] == null || typeof a[ks[i]] !== 'object') a[ks[i]] = {}; a = a[ks[i]]; } a[ks[ks.length - 1]] = v; }
+const couple = () => ['marie', 'pacse'].includes(S.d.foyer && S.d.foyer.situation);
+const nichesAn = an => { const y = an || (S.d && S.d.annee) || '2025'; return (F.NICHES || []).filter(n => !n.annees || n.annees.includes(y)); };
+const byCase = (c, an) => { const n = nichesAn(an).find(n => (n.cases || []).some(x => String(x).toUpperCase() === c)); return n && n.id; };
+
+function exemple(an) {
+  const d = M.dossierVide(an || '2025');
+  merge(d, { foyer: { situation: 'marie', enfants: 2, enfantsMoins6: 1, enfantsCollege: 1 }, revenus: { d1: { salaires: 41000 }, d2: { salaires: 33000 } }, capitaux: { interets: 600, dividendes: 1200 } });
+  d.niches = d.niches || {};
+  [['7DB', 3000], ['7GA', 2000], ['7UF', 400], ['6NS', 3000]].forEach(([c, v]) => { const id = byCase(c, d.annee); if (id) d.niches[id] = v; });
+  return d;
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify({ d: scen('A'), b: scen('B'), cur: S.cur, cmp: S.cmp, nom: S.nom, ifi: S.ifi, tab: S.tab, ex: S.ex })); } catch (e) {} }
+function load() {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+  if (s && s.d) {
+    S.sc.A = dossierDe(s.d); S.sc.B = s.b ? dossierDe(s.b) : null;
+    S.cmp = !!s.cmp && !!S.sc.B; S.cur = S.cmp && s.cur === 'B' ? 'B' : 'A';
+    Object.assign(S.nom, s.nom || {});
+    S.d = S.sc[S.cur]; S.ifi = merge(emptyIfi(S.d.annee), s.ifi || {});
+    S.tab = s.tab || 'niches'; S.ex = !!s.ex;
+  } else { S.d = S.sc.A = exemple('2025'); S.ifi = emptyIfi('2025'); S.ex = true; }
+}
+function snap(k) { k = k || S.cur; const j = JSON.stringify({ cur: k, d: scen(k), ifi: S.ifi }); if (undo[undo.length - 1] !== j) undo.push(j); if (undo.length > 60) undo.shift(); }
+function choisir(k) { if (k === S.cur) return; S.sc[S.cur] = S.d; S.cur = k; S.d = S.sc[k]; }
+
+/* ---------- rendu des champs ---------- */
+const kb = (k, iff) => k ? `<b${iff ? ` data-iff="${esc(iff)}"` : ''}>${esc(k)}</b>` : '';
+const wb = t => esc(t).replace(/\//g, '/<wbr>'); // coupure possible après les barres obliques
+function field(x) {
+  if (x.t === 'sub') {
+    const open = x.f.some(y => { const v = get(y.p); return v === true || +v > 0; });
+    return `<details class="sub"${open ? ' open' : ''}><summary><i data-lucide="${esc(x.i || 'plus')}"></i>${esc(x.l)}</summary>${x.d ? `<p>${esc(x.d)}</p>` : ''}<div class="flds">${x.f.map(field).join('')}</div></details>`;
+  }
+  const id = 'f-' + x.p.replace(/\./g, '-'), v = get(x.p);
+  const attrs = `data-p="${esc(x.p)}" data-t="${x.t}"${x.nul ? ' data-nul="1"' : ''}`;
+  const cls = `f${x.d2 ? ' d2' : ''}" ${x.iff ? `data-iff="${esc(x.iff)}"` : ''}`;
+  if (x.t === 'c') return `<label class="chk ${cls.slice(0, -1)} for="${id}"><input type="checkbox" role="switch" id="${id}" ${attrs} ${v ? 'checked' : ''}>${esc(x.l)} ${kb(x.k)}</label>`;
+  if (x.t === 'sel') return `<label class="${cls}><span>${esc(x.l)}</span><span class="inp"><select id="${id}" ${attrs}>${x.o.map(([a, b]) => `<option value="${a}" ${a === v ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select></span></label>`;
+  if (x.t === 'n') return `<div class="${cls}><span>${esc(x.l)} ${kb(x.k)}</span><div class="stp"><button type="button" class="pm" data-s="${esc(x.p)}" data-d="-1" aria-label="Retirer un : ${esc(x.l)}">−</button><input id="${id}" ${attrs} inputmode="numeric" value="${+v || 0}" aria-label="${esc(x.l)}"><button type="button" class="pm" data-s="${esc(x.p)}" data-d="1" aria-label="Ajouter un : ${esc(x.l)}">+</button></div></div>`;
+  const shown = (v == null || v === '') ? '' : NF.format(+v || 0);
+  return `<label class="${cls}><span>${esc(x.l)} ${kb(x.k, x.kiff)}</span><span class="inp"><input id="${id}" ${attrs} inputmode="decimal" autocomplete="off" value="${shown}" placeholder="${x.nul ? 'automatique' : '0'}"><em>€</em></span></label>`;
+}
+function groups(list) {
+  return list.map(g => `<section class="grp"${g.who ? ` data-who="${g.who}"` : ''}><h3><i data-lucide="${g.i}"></i>${esc(g.h)}</h3>${g.d ? `<p>${esc(g.d)}</p>` : ''}<div class="flds">${g.f.map(field).join('')}</div>${g.out ? `<div class="gout" id="${g.out}"></div>` : ''}</section>`).join('');
+}
+
+/* ---------- curseurs de niches ---------- */
+const TYPE = { credit: 'Crédit', reduction: 'Réduction', deduction: 'Déduction du revenu' };
+const PLAF = { '10k': 'Plafond global 10 000 €', '18k': 'Plafond global 18 000 €', 'hors': 'Hors plafond global' };
+function slider(id, sa, c, val, label) {
+  const max = +sa.max || 10000, step = +sa.pas || 1, v = +val || 0;
+  return `<div class="sl"><button type="button" class="pm" data-n="${esc(id)}" data-d="-1" aria-label="Diminuer : ${esc(label)}">−</button><div class="trk"><input type="range" id="r-${esc(id)}" data-n="${esc(id)}" min="${+sa.min || 0}" max="${max}" step="${step}" value="${Math.min(v, max)}" aria-label="${esc(label)}" aria-valuetext="${esc(NF.format(v) + ' ' + (sa.unite || '€'))}" style="--p:${Math.min(100, v / max * 100)}%"></div><button type="button" class="pm" data-n="${esc(id)}" data-d="1" aria-label="Augmenter : ${esc(label)}">+</button><span class="inp mi"><input id="v-${esc(id)}" data-n="${esc(id)}" inputmode="decimal" autocomplete="off" value="${NF.format(v)}" aria-label="${esc(label)}, montant"><em>${esc(sa.unite || '€')}</em></span></div>`;
+}
+function nicheCard(n) {
+  const c = catOf(n.categorie), sa = n.saisie || {};
+  const lib = n.etalement ? `${sa.libelle || 'Montant investi'} (avantage étalé sur ${n.etalement.annees} ans)` : (sa.libelle || 'Montant');
+  const tags = [`<span class="tg ${n.type === 'credit' && n.remboursable ? 'rb' : ''}">${TYPE[n.type] || n.type}${n.type === 'credit' ? (n.remboursable ? ' remboursable' : ' non remboursable') : ''}${n.taux ? ' ' + pct(n.taux) : ''}</span>`]
+    .concat((n.cases || []).map(k => `<span class="tg k">${esc(k)}</span>`))
+    .concat(n.type !== 'deduction' && PLAF[n.plafonnement] ? [`<span class="tg">${PLAF[n.plafonnement]}</span>`] : [])
+    .concat(n.avance60 ? ['<span class="tg">Avance 60 %</span>'] : []).join('');
+  const s26 = n.statut2026 && n.statut2026 !== 'inchangé' ? `<dt>Revenus 2026</dt><dd>${esc(n.statut2026)}</dd>` : '';
+  return `<article class="nc" id="n-${esc(n.id)}" data-id="${esc(n.id)}" style="--c:${c.c}">
+<div class="nh"><span class="ic"><i data-lucide="${c.i}"></i></span><div class="nt"><h4>${wb(n.nom)}</h4><div class="tags">${tags}</div></div><div class="ng"><b class="z" id="g-${esc(n.id)}">0 €</b><small>${n.type === 'deduction' ? 'gain estimé' : 'gain d\'impôt'}</small></div></div>
+${slider(n.id, sa, c.c, (S.d.niches || {})[n.id], n.nom)}
+<div class="nf"><span>${esc(lib)}</span><span class="st" id="st-${esc(n.id)}"></span></div>
+${n.calc === 'per' ? perBox(n) : ''}
+<details class="aide"><summary>Comment ça marche</summary>${n.aide ? `<p>${esc(n.aide)}</p>` : ''}<dl>${n.plafondTexte ? `<dt>Plafond</dt><dd>${esc(n.plafondTexte)}</dd>` : ''}${s26}${n.cours ? `<dt>Cours</dt><dd>${esc(n.cours)}</dd>` : ''}${n.source ? `<dt>Source</dt><dd>${esc(n.source)}</dd>` : ''}</dl></details>
+</article>`;
+}
+function perBox(n) {
+  const i = n.id === 'per2' ? 2 : 1, p = 'charges.perReport' + i, id = 'f-' + p.replace(/\./g, '-');
+  return `<div class="perx"><label class="chk" for="${id}"><input type="checkbox" role="switch" id="${id}" data-p="${p}" data-t="c" ${get(p) ? 'checked' : ''}>Aucun versement PER ces 3 dernières années (ajoute les plafonds non utilisés)</label><small id="pp-${esc(n.id)}"></small></div>`;
+}
+function buildNiches() {
+  const list = nichesAn(), cats = (F.CATEGORIES || []).filter(c => list.some(n => n.categorie === c.id));
+  $('#cats').innerHTML = `<button type="button" class="chip" data-cat="all" aria-pressed="${S.cat === 'all'}">Toutes (${list.length})</button>` +
+    cats.map(c => `<button type="button" class="chip" data-cat="${esc(c.id)}" style="--c:${catOf(c.id).c}" aria-pressed="${S.cat === c.id}"><i data-lucide="${catOf(c.id).i}"></i>${esc(c.nom)}</button>`).join('');
+  $('#niches').innerHTML = cats.map(c => `<section class="cat" data-cat="${esc(c.id)}" style="--c:${catOf(c.id).c}"><div class="cath"><span class="ic"><i data-lucide="${catOf(c.id).i}"></i></span><h3>${esc(c.nom)}</h3><span id="cg-${esc(c.id)}"></span></div>${list.filter(n => n.categorie === c.id).map(nicheCard).join('')}</section>`).join('');
+  filterNiches();
+}
+function filterNiches() {
+  const q = S.q.trim().toLowerCase();
+  document.querySelectorAll('#niches .cat').forEach(sec => {
+    let any = false;
+    sec.querySelectorAll('.nc').forEach(card => {
+      const n = nichesAn().find(x => x.id === card.dataset.id) || {};
+      const hay = [n.nom, (n.cases || []).join(' '), n.aide, catName(n.categorie)].join(' ').toLowerCase();
+      const ok = (S.cat === 'all' || n.categorie === S.cat) && (!q || hay.includes(q)) && (!S.only || +(S.d.niches || {})[n.id] > 0);
+      card.classList.toggle('hide', !ok); any = any || ok;
+    });
+    sec.hidden = !any;
+  });
+  document.querySelectorAll('#cats .chip').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cat === S.cat)));
+  $('#onlyon').setAttribute('aria-pressed', String(S.only));
+}
+
+/* ---------- construction ---------- */
+const TABS = [['foyer', 'Foyer', 'users'], ['revenus', 'Revenus', 'briefcase'], ['capitaux', 'Capitaux', 'landmark'], ['niches', 'Niches et curseurs', 'sliders-horizontal'], ['ifi', 'IFI', 'castle']];
+function buildYears() {
+  const ans = M.annees ? M.annees() : [{ id: '2025', libelle: 'Revenus 2025', statut: 'vote' }];
+  $('#years').innerHTML = ans.map(a => `<button type="button" data-an="${esc(a.id)}" aria-pressed="${a.id === S.d.annee}" title="${esc(a.libelle)}">Revenus ${esc(a.id)}${a.statut === 'projet' ? ' (projet)' : ''}</button>`).join('');
+}
+/* onglets créés une seule fois : le focus reste sur l'onglet choisi, flèches, Début et Fin pour passer de l'un à l'autre */
+function buildTabs() {
+  if (!$('#tabs').children.length) $('#tabs').innerHTML = TABS.map(([id, l, i]) => `<button type="button" class="tab" role="tab" id="t-${id}" data-tab="${id}" aria-controls="p-${id}"><i data-lucide="${i}"></i>${l}</button>`).join('');
+  TABS.forEach(([id]) => { const on = S.tab === id, t = $('#t-' + id); t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; $('#p-' + id).hidden = !on; });
+}
+/* après une reconstruction, rend le focus au bouton équivalent (année, scénario, catégorie) */
+function cleFocus() {
+  const a = document.activeElement;
+  if (!a || a === document.body || !a.closest('#app,header')) return null;
+  if (a.id) return '#' + CSS.escape(a.id);
+  const k = ['an', 'sc', 'cat'].find(x => a.dataset && a.dataset[x] != null);
+  return k ? `button[data-${k}="${CSS.escape(a.dataset[k])}"]` : null;
+}
+function renderScb() {
+  document.body.classList.toggle('cmp', S.cmp);
+  $('#b-cmp').setAttribute('aria-pressed', String(S.cmp));
+  $('#scb').style.setProperty('--sc', couleurSc(S.cur));
+  $('#sc-seg').innerHTML = ['A', 'B'].map(k => `<button type="button" data-sc="${k}" aria-pressed="${k === S.cur}" style="--sc:${couleurSc(k)}"><i class="dot"></i>${k} · ${esc(nomSc(k))}</button>`).join('');
+  const nm = $('#sc-nom');
+  if (document.activeElement !== nm) nm.value = S.nom[S.cur] || '';
+  nm.placeholder = 'Nom du scénario ' + S.cur;
+  const A = scen('A') || S.d, ans = M.annees ? M.annees() : [], o = ans.find(a => a.id !== A.annee);
+  $('#q-bareme').textContent = A.capitaux && A.capitaux.optionBareme ? 'B = A au PFU' : 'B = A au barème (2OP)';
+  $('#q-annee').hidden = !o; if (o) $('#q-annee').textContent = `B = A en revenus ${o.id}`;
+  const rm = $('#rm'); rm.classList.toggle('sc', S.cmp); rm.style.setProperty('--sc', couleurSc(S.cur));
+}
+function buildAll() {
+  const fa = document.activeElement, fk = cleFocus();
+  buildYears(); buildTabs(); renderScb();
+  $('#p-foyer').innerHTML = groups(FOYER);
+  $('#p-revenus').innerHTML = groups(REVENUS);
+  $('#p-capitaux').innerHTML = groups(CAPITAUX);
+  $('#p-ifi').innerHTML = `<div class="ifr"><div class="slab"><small>IFI à payer</small><b id="i-net">0 €</b><span id="i-sub"></span></div><div class="box" style="padding:12px"><h3 style="margin-bottom:6px">Barème appliqué</h3><div class="scroll"><table><thead><tr><th>Tranche</th><th class="n">Taux</th><th class="n">Impôt</th></tr></thead><tbody id="i-tr"></tbody></table></div></div></div>
+<p class="ex">Le cas du groupe du 07/11 se charge en un clic pour vérifier le calcul. <button type="button" class="btn" id="b-ifiex" style="margin-left:6px">Charger le cas Larochelle</button></p>
+${groups(IFI)}
+<section class="grp" style="--c:${CAT.dons.c}"><h3><i data-lucide="heart-handshake"></i>Dons à un organisme d'intérêt général (art. 978)</h3><p>Réduction de 75 % du don, dans la limite de 50 000 €. Une même somme ne sert pas à la fois à l'IR et à l'IFI.</p>${slider('ifi-dons', { min: 0, max: 70000, pas: 100, unite: '€' }, CAT.dons.c, S.ifi.dons, 'Dons IFI')}</section>
+<section class="grp"><h3>Calcul pas à pas</h3><div class="scroll"><table><tbody id="i-et"></tbody></table></div><ul class="al" id="i-al" style="margin-top:10px"></ul></section>`;
+  buildNiches();
+  refreshVis(); icons();
+  if (fk && fa && !fa.isConnected) { const n = $(fk); if (n) n.focus({ preventScroll: true }); }
+}
+/* icônes Lucide (licence ISC) intégrées : aucune dépendance réseau au démarrage */
+const ICONS = {"baby":"<path d=\"M9 12h.01\"/><path d=\"M15 12h.01\"/><path d=\"M10 16c.5.3 1.2.5 2 .5s1.5-.2 2-.5\"/><path d=\"M19 6.3a9 9 0 0 1 1.8 3.9 2 2 0 0 1 0 3.6 9 9 0 0 1-17.6 0 2 2 0 0 1 0-3.6A9 9 0 0 1 12 3c2 0 3.5 1.1 3.5 2.5s-.9 2.5-2 2.5c-.8 0-1.5-.4-1.5-1\"/>","bed-double":"<path d=\"M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8\"/><path d=\"M4 10V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4\"/><path d=\"M12 4v6\"/><path d=\"M2 18h20\"/>","briefcase":"<path d=\"M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16\"/><rect width=\"20\" height=\"14\" x=\"2\" y=\"6\" rx=\"2\"/>","building-2":"<path d=\"M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z\"/><path d=\"M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2\"/><path d=\"M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2\"/><path d=\"M10 6h4\"/><path d=\"M10 10h4\"/><path d=\"M10 14h4\"/><path d=\"M10 18h4\"/>","calendar-clock":"<path d=\"M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5\"/><path d=\"M16 2v4\"/><path d=\"M8 2v4\"/><path d=\"M3 10h5\"/><path d=\"M17.5 17.5 16 16.3V14\"/><circle cx=\"16\" cy=\"16\" r=\"6\"/>","calendar-range":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M16 2v4\"/><path d=\"M3 10h18\"/><path d=\"M8 2v4\"/><path d=\"M17 14h-6\"/><path d=\"M13 18H7\"/><path d=\"M7 14h.01\"/><path d=\"M17 18h.01\"/>","castle":"<path d=\"M22 20v-9H2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2Z\"/><path d=\"M18 11V4H6v7\"/><path d=\"M15 22v-4a3 3 0 0 0-3-3a3 3 0 0 0-3 3v4\"/><path d=\"M22 11V9\"/><path d=\"M2 11V9\"/><path d=\"M6 4V2\"/><path d=\"M18 4V2\"/><path d=\"M10 4V2\"/><path d=\"M14 4V2\"/>","clipboard-paste":"<path d=\"M15 2H9a1 1 0 0 0-1 1v2c0 .6.4 1 1 1h6c.6 0 1-.4 1-1V3c0-.6-.4-1-1-1Z\"/><path d=\"M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2M16 4h2a2 2 0 0 1 2 2v2M11 14h10\"/><path d=\"m17 10 4 4-4 4\"/>","columns-2":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M12 3v18\"/>","copy":"<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\"/><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\"/>","ellipsis":"<circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"19\" cy=\"12\" r=\"1\"/><circle cx=\"5\" cy=\"12\" r=\"1\"/>","file-text":"<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path d=\"M14 2v4a2 2 0 0 0 2 2h4\"/><path d=\"M10 9H8\"/><path d=\"M16 13H8\"/><path d=\"M16 17H8\"/>","git-compare":"<circle cx=\"18\" cy=\"18\" r=\"3\"/><circle cx=\"6\" cy=\"6\" r=\"3\"/><path d=\"M13 6h3a2 2 0 0 1 2 2v7\"/><path d=\"M11 18H8a2 2 0 0 1-2-2V9\"/>","graduation-cap":"<path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\"/><path d=\"M22 10v6\"/><path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\"/>","heart-handshake":"<path d=\"M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z\"/><path d=\"M12 5 9.04 7.96a2.17 2.17 0 0 0 0 3.08c.82.82 2.13.85 3 .07l2.07-1.9a2.82 2.82 0 0 1 3.79 0l2.96 2.66\"/><path d=\"m18 15-2-2\"/><path d=\"m15 18-2-2\"/>","heart-pulse":"<path d=\"M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z\"/><path d=\"M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27\"/>","house":"<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>","landmark":"<line x1=\"3\" x2=\"21\" y1=\"22\" y2=\"22\"/><line x1=\"6\" x2=\"6\" y1=\"18\" y2=\"11\"/><line x1=\"10\" x2=\"10\" y1=\"18\" y2=\"11\"/><line x1=\"14\" x2=\"14\" y1=\"18\" y2=\"11\"/><line x1=\"18\" x2=\"18\" y1=\"18\" y2=\"11\"/><polygon points=\"12 2 20 7 4 7\"/>","map-pin":"<path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\"/><circle cx=\"12\" cy=\"10\" r=\"3\"/>","lightbulb":"<path d=\"M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5\"/><path d=\"M9 18h6\"/><path d=\"M10 22h4\"/>","pencil":"<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"/><path d=\"m15 5 4 4\"/>","piggy-bank":"<path d=\"M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z\"/><path d=\"M2 9v1c0 1.1.9 2 2 2h1\"/><path d=\"M16 11h.01\"/>","plus":"<path d=\"M5 12h14\"/><path d=\"M12 5v14\"/>","printer":"<path d=\"M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2\"/><path d=\"M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6\"/><rect x=\"6\" y=\"14\" width=\"12\" height=\"8\" rx=\"1\"/>","receipt":"<path d=\"M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z\"/><path d=\"M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8\"/><path d=\"M12 17.5v-11\"/>","rocket":"<path d=\"M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z\"/><path d=\"m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z\"/><path d=\"M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0\"/><path d=\"M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5\"/>","rotate-ccw":"<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/>","scale":"<path d=\"m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z\"/><path d=\"m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z\"/><path d=\"M7 21h10\"/><path d=\"M12 3v18\"/><path d=\"M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2\"/>","search":"<circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/>","shapes":"<path d=\"M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/><circle cx=\"17.5\" cy=\"17.5\" r=\"3.5\"/>","shield":"<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"/>","sliders-horizontal":"<line x1=\"21\" x2=\"14\" y1=\"4\" y2=\"4\"/><line x1=\"10\" x2=\"3\" y1=\"4\" y2=\"4\"/><line x1=\"21\" x2=\"12\" y1=\"12\" y2=\"12\"/><line x1=\"8\" x2=\"3\" y1=\"12\" y2=\"12\"/><line x1=\"21\" x2=\"16\" y1=\"20\" y2=\"20\"/><line x1=\"12\" x2=\"3\" y1=\"20\" y2=\"20\"/><line x1=\"14\" x2=\"14\" y1=\"2\" y2=\"6\"/><line x1=\"8\" x2=\"8\" y1=\"10\" y2=\"14\"/><line x1=\"16\" x2=\"16\" y1=\"18\" y2=\"22\"/>","sparkles":"<path d=\"M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z\"/><path d=\"M20 3v4\"/><path d=\"M22 5h-4\"/><path d=\"M4 17v2\"/><path d=\"M5 18H3\"/>","store":"<path d=\"m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7\"/><path d=\"M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8\"/><path d=\"M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4\"/><path d=\"M2 7h20\"/><path d=\"M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7\"/>","trees":"<path d=\"M10 10v.2A3 3 0 0 1 8.9 16H5a3 3 0 0 1-1-5.8V10a3 3 0 0 1 6 0Z\"/><path d=\"M7 16v6\"/><path d=\"M13 19v3\"/><path d=\"M12 19h8.3a1 1 0 0 0 .7-1.7L18 14h.3a1 1 0 0 0 .7-1.7L16 9h.2a1 1 0 0 0 .8-1.7L13 3l-1.4 1.5\"/>","trending-up":"<polyline points=\"22 7 13.5 15.5 8.5 10.5 2 17\"/><polyline points=\"16 7 22 7 22 13\"/>","undo-2":"<path d=\"M9 14 4 9l5-5\"/><path d=\"M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11\"/>","users":"<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"/>","waves":"<path d=\"M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1\"/><path d=\"M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1\"/><path d=\"M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1\"/>","zap":"<path d=\"M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z\"/>"};
+function icons() {
+  document.querySelectorAll('i[data-lucide]').forEach(e => {
+    const n = e.dataset.lucide, d = ICONS[n]; if (!d) return;
+    e.outerHTML = `<svg class="lucide lucide-${n}" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${d}</svg>`;
+  });
+}
+function refreshVis() {
+  const cp = couple();
+  document.querySelectorAll('.d2').forEach(e => e.classList.toggle('hide', !cp));
+  document.querySelectorAll('[data-who="d2"]').forEach(e => { e.hidden = !cp; });
+  document.querySelectorAll('[data-iff]').forEach(e => {
+    const [q, val] = e.dataset.iff.split('='), neg = q[0] === '!', p = neg ? q.slice(1) : q;
+    const v = get(p), ok = val ? v === val : !!v; e.classList.toggle('hide', neg ? ok : !ok);
+  });
+  $('#exline').hidden = !S.ex;
+}
+
+/* ---------- calcul et affichage ---------- */
+function setT(sel, t) { const e = $(sel); if (e) e.textContent = t; }
+function cascade(i) {
+  const rows = [['Impôt brut après quotient familial', i.brut, 'base'], ['Réfaction outre-mer', -(i.refactionDOM || 0)], ['Décote', -(i.decote || 0)], ['Réductions d\'impôt', -(i.reductions || 0)], ['Impositions forfaitaires (PFU…)', i.impositionsForfaitaires || 0], ['CEHR et CDHR', (i.cehr || 0) + (i.cdhr || 0)], ['Crédits d\'impôt', -(i.credits || 0)]]
+    .filter((r, k) => k === 0 || Math.round(r[1]) !== 0);
+  let run = 0; const seg = rows.map(r => { const a = r[2] === 'base' ? 0 : run; const b = a + (+r[1] || 0); run = b; return { l: r[0], v: r[1], a, b, neg: r[1] < 0 && r[2] !== 'base' }; });
+  seg.push({ l: i.net < 0 ? 'Remboursement' : 'Impôt net', v: i.net, a: 0, b: i.net, tot: 1 });
+  const all = seg.flatMap(s => [s.a, s.b]); const lo = Math.min(0, ...all), hi = Math.max(1, ...all), W = hi - lo;
+  $('#casc').innerHTML = seg.map(s => `<div class="cr${s.neg ? ' neg' : ''}${s.tot ? ' tot' : ''}"><span>${esc(s.l)}</span><span class="bx"><i style="left:${(Math.min(s.a, s.b) - lo) / W * 100}%;width:${Math.max(.4, Math.abs(s.b - s.a) / W * 100)}%"></i></span><b>${s.tot ? eur(s.v) : (s.v > 0 && !s.neg && s.l !== rows[0][0] ? '+' : '') + eur(s.v)}</b></div>`).join('');
+}
+function recalc(activeId) {
+  let r;
+  try { r = M.calculer(S.d); } catch (e) { setT('#r-net', 'Erreur'); setT('#r-sub', String(e.message || e)); return; }
+  R = r; const i = r.impot || {};
+  titre();
+  const net = Math.round(i.net || 0);
+  setT('#r-lbl', net < 0 ? 'Restitution d\'impôt attendue' : 'Impôt sur le revenu à payer');
+  setT('#r-net', eur(Math.abs(net)));
+  setT('#r-sub', i.recouvre === false && net > 0 ? 'Non recouvré : sous le seuil de recouvrement' : `Avantage du quotient familial ${eur(i.avantageQF || 0)}${i.plafonnementQF ? ', plafonné de ' + eur(i.plafonnementQF) : ''}`);
+  setT('#k-tmi', pct(i.tmi)); setT('#k-tm', pct(i.tauxMoyen)); setT('#k-parts', String(((r.parts || {}).total || 0)).replace('.', ',')); setT('#k-rni', eur(r.rni));
+  setT('#s-net', (net < 0 ? '+' : '') + eur(Math.abs(net))); setT('#s-tmi', pct(i.tmi));
+  annoncer();
+  const av = r.avertissements || [];
+  $('#r-warn').innerHTML = av.length ? `<div class="wrn">${av.map(a => `<p>${esc(a)}</p>`).join('')}</div>` : '';
+  cascade(i);
+  const pg = r.plafonnementGlobal || {};
+  const pu = Math.round(pg.utilise || 0), pp = pg.plafond || 10000;
+  $('#gz').classList.toggle('over', !!pg.depasse);
+  $('#gz-i').style.width = Math.min(100, pu / pp * 100) + '%';
+  setT('#gz-t', pg.depasse ? `${eur(pu)} d'avantages pour un plafond de ${eur(pp)} : le surplus est perdu.` : `${eur(pu)} utilisés sur ${eur(pp)}, il reste ${eur(Math.max(0, pg.reste != null ? pg.reste : pp - pu))}.`);
+  setT('#r-ps', eur((r.ps || {}).total)); setT('#r-av', eur(r.avance60));
+  const byId = {}; (r.niches || []).forEach(n => { byId[n.id] = n; });
+  document.querySelectorAll('#niches .nc').forEach(card => {
+    const id = card.dataset.id, n = byId[id] || {}, def = nichesAn().find(x => x.id === id) || {};
+    const v = +(S.d.niches || {})[id] || 0, rg = $('#r-' + CSS.escape(id));
+    card.classList.toggle('on', v > 0);
+    if (rg) { const mx = +rg.max || 1; rg.style.setProperty('--h', n.plafondSaisie != null && n.plafondSaisie < mx ? (n.plafondSaisie / mx * 100) + '%' : '100%'); }
+    const pp = $('#pp-' + CSS.escape(id));
+    if (pp) {
+      const pl = n.plafondPer;
+      pp.textContent = n.plafondSaisie == null ? '' : !pl || !pl.auto ? `Plafond retenu ${eur(n.plafondSaisie)}, celui de ton avis d'impôt (saisi dans Revenus).`
+        : `Plafond retenu ${eur(n.plafondSaisie)} : ${eur(pl.base)} sur tes revenus${pl.report ? ` + ${eur(pl.report)} de report (minimum légal, souvent plus)` : ''}. Le chiffre exact est sur ton avis d'impôt.`;
+    }
+    const st = $('#st-' + CSS.escape(id)); if (!st) return;
+    if (!v) { st.textContent = ''; return; }
+    const bits = [];
+    if (def.type === 'deduction') bits.push('Déduit du revenu ' + eur(n.retenu != null ? n.retenu : n.avantage));
+    else {
+      bits.push('Avantage ' + eur(n.avantage));
+      if (n.perduPlafonnementGlobal > 0) bits.push('écrêté de ' + eur(n.perduPlafonnementGlobal) + ' par le plafond global');
+      if (n.rembourse > 0) bits.push('dont remboursé ' + eur(n.rembourse));
+      if (n.perdu > 0) bits.push('perdu ' + eur(n.perdu));
+    }
+    st.innerHTML = esc(bits.join(' · ')) + (n.plafondAtteint ? '<span class="badge">Plafond atteint</span>' : '');
+  });
+  if (activeId) showGain(activeId, gainOf(activeId));
+  compare();
+  later();
+}
+/* une seule annonce pour les lecteurs d'écran, 600 ms après la dernière frappe */
+let liveT = 0, liveOn = false;
+function annoncer() {
+  if (!liveOn) return;
+  clearTimeout(liveT);
+  liveT = setTimeout(() => {
+    const net = Math.round(((R || {}).impot || {}).net || 0);
+    const t = S.cmp && !$('#s-x').hidden
+      ? `${$('#s-l1').textContent} ${$('#s-net').textContent}, ${$('#s-l2').textContent} ${$('#s-tmi').textContent}, écart ${$('#s-dx').textContent}`
+      : (net < 0 ? 'Restitution ' : 'Impôt net ') + eur(Math.abs(net));
+    const e = $('#live'); if (e.textContent !== t) e.textContent = t;
+  }, 600);
+}
+function titre() {
+  if (!R) return;
+  const t = (R.annee ? 'Revenus ' + R.annee : '') + (R.statut === 'projet' ? ' (projet de loi)' : '');
+  setT('#r-an', S.cmp ? nomSc(S.cur) + ' · ' + t : t);
+}
+
+/* ---------- comparaison A / B ---------- */
+const totalDe = r => (+((r.impot || {}).net) || 0) + (+((r.ps || {}).total) || 0);
+const sommeNiches = d => Object.values((d && d.niches) || {}).reduce((a, v) => a + (+v > 0 ? +v : 0), 0);
+/* s : -1 si moins c'est mieux pour le contribuable, 1 si plus c'est mieux ; k : ligne toujours affichée */
+const CMP = [
+  { l: 'Impôt sur le revenu net', f: r => r.impot.net, s: -1, k: 1 },
+  { l: 'Prélèvements sociaux', f: r => r.ps.total, s: -1, k: 1 },
+  { l: 'Impôt total', f: totalDe, s: -1, k: 1, b: 1 },
+  { l: 'Taux marginal', f: r => r.impot.tmi, u: 'pct', k: 1 },
+  { l: 'Taux moyen', f: r => r.impot.tauxMoyen, u: 'pct', k: 1 },
+  { l: 'Parts', f: r => r.parts.total, u: 'parts', k: 1 },
+  { l: 'Revenu net imposable', f: r => r.rni, k: 1 },
+  { l: 'Revenu fiscal de référence', f: r => r.rfr },
+  { l: 'Décote', f: r => r.impot.decote, s: 1 },
+  { l: 'Réductions d\'impôt', f: r => r.impot.reductions, s: 1 },
+  { l: 'Crédits d\'impôt', f: r => r.impot.credits, s: 1 },
+  { l: 'PFU et prélèvements forfaitaires', f: r => r.impot.impositionsForfaitaires, s: -1 },
+  { l: 'CEHR et CDHR', f: r => (r.impot.cehr || 0) + (r.impot.cdhr || 0), s: -1 },
+  { l: 'Perdu par le plafond global', f: r => r.plafonnementGlobal.ecrete, s: -1 },
+  { l: 'Montants saisis dans les niches', f: (r, d) => sommeNiches(d) },
+  { l: 'Avance de 60 % en janvier', f: r => r.avance60 }
+];
+const valC = (x, r, d) => { try { return +x.f(r, d) || 0; } catch (e) { return 0; } };
+const fmtC = (v, u) => u === 'pct' ? pct(v) : u === 'parts' ? String(Math.round(v * 100) / 100).replace('.', ',') : eur(v);
+function ecart(a, b, u) {
+  const sg = d => d > 0 ? '+' : '−';
+  if (u === 'pct') { const d = Math.round((b - a) * 1000) / 10; return { d, t: d === 0 ? '=' : sg(d) + String(Math.abs(d)).replace('.', ',') + (Math.abs(d) >= 2 ? ' pts' : ' pt') }; }
+  if (u === 'parts') { const d = Math.round((b - a) * 100) / 100; return { d, t: d === 0 ? '=' : sg(d) + String(Math.abs(d)).replace('.', ',') }; }
+  const d = Math.round(b) - Math.round(a); return { d, t: d === 0 ? '=' : sg(d) + NF.format(Math.abs(d)) + ' €' };
+}
+let memo = { k: '', r: null };
+function resultat(k) {
+  if (k === S.cur) return R;
+  const d = scen(k), s = JSON.stringify(d);
+  if (memo.k !== s) { let r = null; try { r = M.calculer(d); } catch (e) {} memo = { k: s, r }; }
+  return memo.r;
+}
+function compare() {
+  if (!S.cmp || !scen('B')) {
+    $('#cmp').hidden = true; $('#s-x').hidden = true; $('#s-go').hidden = false;
+    setT('#s-l1', 'Impôt net'); setT('#s-l2', 'TMI'); return;
+  }
+  $('#cmp').hidden = false; $('#s-x').hidden = false; $('#s-go').hidden = true;
+  const rA = resultat('A'), rB = resultat('B');
+  if (!rA || !rB) { setT('#c-ver', 'Calcul impossible pour un des deux scénarios.'); return; }
+  const tA = totalDe(rA), tB = totalDe(rB), et = ecart(tA, tB), dl = et.d;
+  [['A', rA, tA], ['B', rB, tB]].forEach(([k, r, t]) => {
+    setT('#c' + k + '-n', k + ' · ' + nomSc(k)); setT('#c' + k + '-v', eur(t));
+    setT('#c' + k + '-y', (t < 0 ? 'Rendu au foyer · ' : '') + 'Revenus ' + r.annee + (r.statut === 'projet' ? ' (projet)' : '') + ' · TMI\u00a0' + pct((r.impot || {}).tmi));
+    $('#c' + k).classList.toggle('win', k === 'A' ? dl > 0 : dl < 0);
+  });
+  let v;
+  if (dl === 0) v = '<b>Même impôt total</b> dans les deux scénarios.';
+  else { const w = dl < 0 ? 'B' : 'A'; v = `<b>${esc(nomSc(w))}</b> paie <b>${eur(Math.abs(dl))} de moins</b> que ${esc(nomSc(autre(w)))}, impôt sur le revenu et prélèvements sociaux compris.`; }
+  if (rA.annee !== rB.annee) v += '<small>Les deux scénarios ne portent pas sur la même année de revenus.</small>';
+  const dn = Math.round(sommeNiches(scen('B'))) - Math.round(sommeNiches(scen('A')));
+  if (dn !== 0 && dl !== 0 && Math.sign(dn) === -Math.sign(dl)) {
+    const plus = dn > 0 ? 'B' : 'A', par = (Math.abs(dl) / Math.abs(dn)).toFixed(2).replace('.', ',');
+    v += `<small>${esc(nomSc(plus))} met ${eur(Math.abs(dn))} de plus dans les niches pour ${eur(Math.abs(dl))} d'impôt en moins, soit ${par} € d'impôt en moins par euro mis. Un versement PER reste ton épargne (bloquée jusqu'à la retraite) ; un don, un emploi à domicile ou un Girardin, c'est de l'argent qui part.</small>`;
+  }
+  $('#c-ver').innerHTML = v;
+  $('#c-rows').innerHTML = CMP.map(x => {
+    const a = valC(x, rA, scen('A')), b = valC(x, rB, scen('B'));
+    if (!x.k && Math.round(a * 1000) === 0 && Math.round(b * 1000) === 0) return '';
+    const e = ecart(a, b, x.u), cl = x.s && e.d !== 0 ? (Math.sign(e.d) === x.s ? 'up' : 'dn') : '';
+    return `<tr${x.b ? ' class="b"' : ''}><td>${esc(x.l)}</td><td class="n">${fmtC(a, x.u)}</td><td class="n">${fmtC(b, x.u)}</td><td class="n ${cl}">${e.t}</td></tr>`;
+  }).join('');
+  setT('#s-l1', 'A · ' + nomSc('A')); setT('#s-net', eur(tA));
+  setT('#s-l2', 'B · ' + nomSc('B')); setT('#s-tmi', eur(tB));
+  setT('#s-dx', et.t);
+}
+function preparerB(q) {
+  const A = clone(scen('A'));
+  let B = A, msg = '', nom = '';
+  if (q === 'per') {
+    let r = null; try { r = M.calculer(A); } catch (e) {}
+    const cp = ['marie', 'pacse'].includes(A.foyer && A.foyer.situation);
+    const ns = ((r && r.niches) || []).filter(n => (n.id === 'per1' || (n.id === 'per2' && cp)) && n.plafondSaisie > 0);
+    if (!ns.length) { toast('Plafond PER introuvable pour ce dossier'); return; }
+    B.niches = B.niches || {};
+    ns.forEach(n => { B.niches[n.id] = Math.round(n.plafondSaisie); });
+    msg = 'B = A + PER au plafond estimé (' + ns.map(n => eur(n.plafondSaisie)).join(' et ') + ')'; nom = 'PER au plafond';
+  } else if (q === 'bareme') {
+    B.capitaux.optionBareme = !A.capitaux.optionBareme;
+    msg = B.capitaux.optionBareme ? 'B = A au barème (case 2OP cochée)' : 'B = A au PFU (case 2OP décochée)'; nom = B.capitaux.optionBareme ? 'Barème (2OP)' : 'PFU';
+  } else if (q === 'annee') {
+    const o = (M.annees ? M.annees() : []).find(a => a.id !== A.annee); if (!o) return;
+    B = merge(M.dossierVide(o.id), A); B.annee = o.id;
+    msg = 'B = A en revenus ' + o.id; nom = 'Revenus ' + o.id;
+  } else { msg = 'B = copie de A'; nom = 'Scénario B'; }
+  snap('B');
+  if (nom && (!S.nom.B || /^Scénario B$|^PER au plafond$|^Barème \(2OP\)$|^PFU$|^Revenus \d{4}$/.test(S.nom.B.trim()))) S.nom.B = nom;
+  S.sc.B = B; if (S.cur === 'B') S.d = B; else choisir('B');
+  buildAll(); recalc(); toast(msg);
+}
+function gainOf(id) {
+  if (!R || !(+(S.d.niches || {})[id] > 0)) return 0;
+  const d = clone(S.d); d.niches[id] = 0;
+  try { return Math.round(M.calculer(d).impot.net - R.impot.net); } catch (e) { return 0; }
+}
+function showGain(id, g) { gains[id] = g; const e = $('#g-' + CSS.escape(id)); if (!e) return; e.textContent = g > 0 ? '−' + eur(g) : eur(0); e.classList.toggle('z', !(g > 0)); }
+let tm = 0;
+function later() { clearTimeout(tm); tm = setTimeout(idle, 280); }
+function idle() {
+  if (!R) return;
+  const ns = S.d.niches || {}, tot = {};
+  document.querySelectorAll('#niches .nc').forEach(card => {
+    const id = card.dataset.id, def = nichesAn().find(x => x.id === id) || {};
+    const g = +ns[id] > 0 ? gainOf(id) : 0; showGain(id, g);
+    tot[def.categorie] = (tot[def.categorie] || 0) + g;
+  });
+  Object.keys(CAT).forEach(c => { const e = $('#cg-' + c); if (e) e.textContent = tot[c] > 0 ? '−' + eur(tot[c]) : ''; });
+  let P = [];
+  try { P = M.pistes ? M.pistes(S.d) || [] : []; } catch (e) { P = []; }
+  $('#pistes').innerHTML = P.length ? P.slice(0, 6).map(p => `<div class="pi"><span><strong>${esc(p.titre)}</strong></span><b>${p.gain > 0 ? '−' + eur(p.gain) : ''}</b>${p.detail ? `<small>${esc(p.detail)}</small>` : ''}${p.nicheId ? `<button type="button" data-go="${esc(p.nicheId)}">Ouvrir le curseur</button>` : ''}</div>`).join('') : '<small>Aucune piste chiffrée pour ce dossier.</small>';
+  const al = R.alertes || [];
+  setT('#n-al', String(al.length));
+  $('#alertes').innerHTML = al.map(a => `<li class="${esc(a.niveau)}">${esc(a.texte)}</li>`).join('') || '<li>Rien à signaler.</li>';
+  $('#etapes').innerHTML = (R.etapes || []).map(e => `<tr><td>${esc(e.libelle)}</td><td class="n">${typeof e.valeur === 'number' ? eur(e.valeur) : esc(e.valeur)}</td><td class="fx">${esc(e.formule || '')}</td></tr>`).join('');
+  $('#tn').innerHTML = (R.niches || []).filter(n => n.saisi > 0).map(n => `<tr><td>${wb(n.nom)}</td><td class="n">${eur(n.saisi)}</td><td class="n">${eur(n.avantage)}</td><td class="n">${eur(n.retenu)}</td><td class="n">${eur((n.perdu || 0) + (n.perduPlafonnementGlobal || 0))}</td></tr>`).join('') || '<tr><td colspan="5">Aucune niche remplie.</td></tr>';
+  $('#trev').innerHTML = ((R.revenus || {}).detail || []).map(x => `<tr><td>${esc(x.libelle)}</td><td class="n">${eur(x.brut)}</td><td class="n">${eur(x.abattement)}</td><td class="n">${eur(x.net)}</td></tr>`).join('') || '<tr><td colspan="4">Aucun revenu saisi.</td></tr>';
+  extras(); calcIfi(); save();
+}
+/* ---------- cartes calculées à part : rattachement, plus-value, PAS, autres années ---------- */
+const tuile = (t, v, sous, win) => `<div class="tile${win ? ' win' : ''}"><small><span>${esc(t)}</span></small><b>${eur(v)}</b>${sous ? `<span>${esc(sous)}</span>` : ''}</div>`;
+const ligne = (l, v, cl) => `<tr${cl ? ` class="${cl}"` : ''}><td>${esc(l)}</td><td class="n">${typeof v === 'number' ? eur(v) : esc(v)}</td></tr>`;
+const alertesHtml = a => a && a.length ? `<ul class="al">${a.map(x => `<li class="${esc(x.niveau || '')}">${esc(x.texte || x)}</li>`).join('')}</ul>` : '';
+let RA = null, YR = null, PAS = null;
+function extras() {
+  RA = null; YR = null; PAS = null;
+  const ra = $('#ra-out');
+  if (ra && M.rattachement) {
+    let r = null; try { r = M.rattachement(S.d); } catch (e) { ra.innerHTML = `<small>Calcul impossible : ${esc(e.message || e)}</small>`; }
+    if (r && !r.possible) ra.innerHTML = `<small>${esc(r.message)}</small>`;
+    else if (r) {
+      RA = r;
+      const e = r.ecart, mieux = e < 0 ? 'seul' : e > 0 ? 'rattache' : '';
+      const v = e === 0 ? '<b>Même total</b> dans les deux cas.' : mieux === 'seul' ? `<b>Déclarer seul</b> fait payer <b>${eur(-e)} de moins</b> aux deux foyers réunis.` : `<b>Le rattachement</b> fait payer <b>${eur(e)} de moins</b> aux deux foyers réunis.`;
+      const p = r.seul.parents, en = r.seul.enfant, a = r.rattache.parents;
+      ra.innerHTML = `<div class="duo">${tuile('Rattaché', r.rattache.total, `${String(a.parts).replace('.', ',')} parts · TMI ${pct(a.tmi)}`, mieux === 'rattache')}${tuile('Seul', r.seul.total, `parents ${eur(p.total)} + enfant ${eur(en.total)}`, mieux === 'seul')}</div>
+<p class="ver">${v}</p>
+<div class="scroll"><table><tbody>
+${ligne('Parents, rattaché : impôt et prélèvements sociaux', a.total)}
+${ligne('Parents, enfant seul : impôt et prélèvements sociaux', p.total)}
+${ligne('Pension déduite par les parents', r.pension.deduite)}
+${ligne('Enfant seul : revenu imposable', en.rni)}
+${ligne('Enfant seul : impôt', en.total)}
+</tbody></table></div>
+<details class="more"><summary>Conditions et limites (${r.notes.length})</summary>${alertesHtml(r.notes)}</details>`;
+    }
+  }
+  const fo = $('#fo-out'), cf = R && R.revenus && R.revenus.casesFoncier;
+  if (fo) {
+    const LIB = { '4BE': 'Loyers bruts, micro-foncier', '4BA': 'Revenu foncier imposable', '4BB': 'Déficit imputable sur les revenus fonciers', '4BC': 'Déficit imputable sur le revenu global', '4BD': 'Déficits antérieurs non encore imputés' };
+    const ks = cf ? Object.keys(cf).filter(k => cf[k] > 0 || ['4BA', '4BE'].includes(k)) : [];
+    fo.innerHTML = ks.length ? `<div class="scroll"><table><tbody>${ks.map(k => `<tr><td>${esc(LIB[k])} <b class="kk">${k}</b></td><td class="n">${eur(cf[k])}</td></tr>`).join('')}</tbody></table></div>${S.d.foncier.regime === 'reel' ? '<small>Ces montants sortent de la 2044 (à joindre). Le simulateur les calcule à partir de tes loyers, charges et intérêts.</small>' : ''}` : '';
+  }
+  const pv = $('#pv-out'), x = R && R.pvImmo;
+  if (pv) {
+    if (!x) pv.innerHTML = '';
+    else if (x.exoneree) pv.innerHTML = `<div class="solde rb"><span>${esc(x.motif)}</span><b>${eur(0)}</b></div>`;
+    else if (x.pvBrute <= 0) pv.innerHTML = `<div class="solde"><span>${esc(x.motif)}</span><b>${eur(0)}</b></div>`;
+    else pv.innerHTML = `<div class="solde"><span>Payé chez le notaire</span><b>${eur(x.total)}</b></div>
+<div class="scroll"><table><tbody>
+${ligne('Plus-value brute', x.pvBrute)}
+${ligne(`Abattement impôt (${pct(x.abattIR)})`, -(x.pvBrute - x.baseIR))}
+${ligne(`Abattement prélèvements sociaux (${pct(x.abattPS)})`, -(x.pvBrute - x.basePS))}
+${ligne('Impôt sur le revenu (19 %)', x.ir)}
+${ligne('Prélèvements sociaux', x.ps)}
+${x.surtaxe ? ligne('Surtaxe plus-value élevée', x.surtaxe) : ''}
+${ligne('Total', x.total, 'b')}
+</tbody></table></div>${alertesHtml(x.alertes)}`;
+  }
+  const pb = $('#pas-r'), po = $('#pas-out');
+  if (pb) {
+    let r = null;
+    try { r = M.pas ? M.pas(S.d) : null; } catch (e) { r = null; }
+    const net = Math.round((R && R.impot && R.impot.net) || 0), pr = +((S.d.pas || {}).preleve) || 0, av = +((S.d.pas || {}).avanceRecue) || 0;
+    const solde = r ? r.solde : Math.round(net - pr + av), saisi = pr > 0 || av > 0;
+    PAS = { r, solde, saisi };
+    const sl = saisi ? `<div class="solde${solde < 0 ? ' rb' : ''}"><span>${solde < 0 ? 'Remboursé fin juillet' : solde > 0 ? 'Solde à payer à partir de septembre' : 'Rien à régulariser'}</span><b>${eur(Math.abs(solde))}</b></div>` : '';
+    const kp = r ? `<div class="kp"><div><small>Taux du foyer</small><b>${pct(r.taux)}</b></div>${r.individualise ? `<div><small>Taux individualisé 1</small><b>${pct(r.individualise.d1)}</b></div><div><small>Taux individualisé 2</small><b>${pct(r.individualise.d2)}</b></div>` : ''}${r.mensuel && r.mensuel.total ? `<div><small>Retenue par mois</small><b>${eur(r.mensuel.total)}</b></div>` : ''}${r.acompte ? `<div><small>Acompte par mois</small><b>${eur(r.acompte)}</b></div>` : ''}</div>` : '';
+    pb.innerHTML = `<div class="mini">${kp}${sl}${!saisi ? `<small>Saisis le total déjà prélevé dans l'onglet Revenus (carte « Prélèvement à la source ») pour voir le solde de septembre.</small>` : ''}${r ? alertesHtml(r.alertes) : ''}</div>`;
+    if (po) po.innerHTML = saisi ? sl : '';
+  }
+  const yb = $('#yr-r');
+  if (yb && M.autresAnnees) {
+    let L = null; try { L = M.autresAnnees(S.d); } catch (e) { L = null; }
+    YR = L;
+    if (!L || L.length < 2) yb.innerHTML = '<small>Une seule année disponible.</small>';
+    else {
+      const c = L.find(a => a.courante) || L[0];
+      yb.innerHTML = `<div class="scroll"><table><thead><tr><th>Année</th><th class="n">Impôt + PS</th><th class="n">TMI</th><th class="n">Écart</th></tr></thead><tbody>${L.map(a => { const d = a.total - c.total; return `<tr${a.courante ? ' class="cur"' : ''}><td>Revenus ${esc(a.annee)}${a.statut === 'projet' ? ' (projet)' : ''}</td><td class="n">${eur(a.total)}</td><td class="n">${pct(a.tmi)}</td><td class="n${a.courante ? '' : d < 0 ? ' up' : d > 0 ? ' dn' : ''}">${a.courante ? 'affichée' : (d > 0 ? '+' : '') + eur(d)}</td></tr>`; }).join('')}</tbody></table></div>
+${L.filter(a => a.ignorees.length).map(a => `<small>Revenus ${esc(a.annee)} : ${esc(a.ignorees.join(', '))} n'existe${a.ignorees.length > 1 ? 'nt' : ''} pas cette année-là, ignoré${a.ignorees.length > 1 ? 's' : ''}.</small>`).join('')}
+<small>Mêmes revenus et mêmes montants dans les niches, seules les règles de l'année changent.</small>`;
+    }
+  }
+}
+function calcIfi() {
+  if (!$('#i-net')) return;
+  if (!M.ifi) { setT('#i-net', 'Indisponible'); return; }
+  let r; try { r = M.ifi(S.ifi, S.d.annee); } catch (e) { setT('#i-net', 'Erreur'); setT('#i-sub', String(e.message || e)); return; }
+  setT('#i-net', eur(r.ifiNet));
+  setT('#i-sub', r.imposable ? `Patrimoine net taxable ${eur(r.patrimoineNet)}` : `Patrimoine net ${eur(r.patrimoineNet)} : sous le seuil d'imposition`);
+  $('#i-tr').innerHTML = (r.tranches || []).filter(t => t.base > 0).map(t => `<tr><td>${eur(t.de)} à ${t.a == null ? '…' : eur(t.a)}</td><td class="n">${pct(t.taux)}</td><td class="n">${eur(t.montant)}</td></tr>`).join('') || '<tr><td colspan="3">Aucune tranche atteinte.</td></tr>';
+  $('#i-et').innerHTML = (r.etapes || []).map(e => `<tr><td>${esc(e.libelle)}</td><td class="n">${typeof e.valeur === 'number' ? eur(e.valeur) : esc(e.valeur)}</td><td class="fx">${esc(e.formule || '')}</td></tr>`).join('');
+  $('#i-al').innerHTML = (r.alertes || []).map(a => `<li class="${esc(a.niveau)}">${esc(a.texte)}</li>`).join('');
+}
+
+/* ---------- interactions ---------- */
+function setNiche(id, v, from) {
+  if (id === 'ifi-dons') { S.ifi.dons = Math.max(0, v); syncSlider(id, S.ifi.dons, from); idle(); return; }
+  S.d.niches = S.d.niches || {}; S.d.niches[id] = Math.max(0, v); syncSlider(id, S.d.niches[id], from);
+  if (S.ex) { S.ex = false; refreshVis(); }
+  recalc(id);
+}
+function syncSlider(id, v, from) {
+  const rg = $('#r-' + CSS.escape(id)), tx = $('#v-' + CSS.escape(id));
+  if (rg) { if (from !== 'r') rg.value = Math.min(v, +rg.max); rg.style.setProperty('--p', Math.min(100, v / (+rg.max || 1) * 100) + '%'); rg.setAttribute('aria-valuetext', NF.format(v) + ' €'); }
+  if (tx && from !== 't') tx.value = NF.format(v);
+}
+function onField(el) {
+  const p = el.dataset.p, t = el.dataset.t;
+  let v;
+  if (t === 'c') v = el.checked; else if (t === 'sel') v = el.value; else if (t === 'n') v = Math.max(0, Math.round(num(el.value))); else v = (el.dataset.nul && String(el.value).trim() === '') ? null : Math.max(0, num(el.value));
+  set(p, v);
+  if (S.ex) S.ex = false;
+  refreshVis();
+  if (p.startsWith('ifi.')) idle(); else recalc();
+}
+const app = document.getElementById('app');
+app.addEventListener('focusin', e => { if (e.target.matches('input,select') && e.target.id !== 'sc-nom' && e.target.id !== 'q') snap(); });
+app.addEventListener('input', e => {
+  const el = e.target;
+  if (el.id === 'q') { S.q = el.value; filterNiches(); return; }
+  if (el.id === 'sc-nom') { S.nom[S.cur] = el.value.slice(0, 24); renderScb(); titre(); compare(); save(); return; }
+  if (el.dataset.n) { setNiche(el.dataset.n, num(el.value), el.type === 'range' ? 'r' : 't'); return; }
+  if (el.dataset.p && el.dataset.t !== 'c' && el.dataset.t !== 'sel') onField(el);
+});
+app.addEventListener('change', e => {
+  const el = e.target;
+  if (el.dataset.p && (el.dataset.t === 'c' || el.dataset.t === 'sel')) { snap(); onField(el); }
+  if (el.dataset.p && el.dataset.t === 'm' && el.value.trim() !== '') el.value = NF.format(num(el.value));
+  if (el.dataset.n && el.type !== 'range') el.value = NF.format(num(el.value));
+});
+app.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.tab) { S.tab = b.dataset.tab; buildTabs(); save(); return; }
+  if (b.dataset.sc) { if (b.dataset.sc !== S.cur) { choisir(b.dataset.sc); buildAll(); recalc(); } return; }
+  if (b.dataset.q) { preparerB(b.dataset.q); return; }
+  if (b.dataset.cat) { S.cat = b.dataset.cat; filterNiches(); return; }
+  if (b.id === 'onlyon') { S.only = !S.only; filterNiches(); return; }
+  if (b.dataset.go) { goNiche(b.dataset.go); return; }
+  if (b.id === 'b-ifiex') { snap(); S.ifi = merge(emptyIfi(S.d.annee), { residencePrincipale: 1300000, autresImmeubles: 910000, nuePropriete: 840000, partsSciScpi: 100000, ucImmobilieres: 62000, boisForetsGfa: 100000, dettesRP: 100000, autresDettes: 160000, taxesFoncieres: 7000, integrerIfiAuPassif: true, dons: 0, revenusPlafonnement: 336330, irPlafonnement: 91500 }); buildAll(); recalc(); toast('Cas du groupe chargé : IFI attendu 11 380 €'); return; }
+  if (b.dataset.s) { snap(); const p = b.dataset.s, v = Math.max(0, (+get(p) || 0) + (+b.dataset.d)); set(p, v); const inp = $('#f-' + p.replace(/\./g, '-')); if (inp) inp.value = v; if (S.ex) S.ex = false; refreshVis(); recalc(); return; }
+  if (b.dataset.n) {
+    snap(); const id = b.dataset.n, rg = $('#r-' + CSS.escape(id)), step = (+(rg && rg.step) || 1) * (e.shiftKey ? 10 : 1);
+    const cur = id === 'ifi-dons' ? +S.ifi.dons || 0 : +(S.d.niches || {})[id] || 0;
+    setNiche(id, Math.max(0, Math.round((cur + (+b.dataset.d) * step) / step) * step)); return;
+  }
+});
+app.addEventListener('pointerdown', e => { if (e.target.type === 'range') snap(); });
+$('#tabs').addEventListener('keydown', e => {
+  const ids = TABS.map(t => t[0]), n = ids.length; let i = ids.indexOf(S.tab);
+  if (e.key === 'ArrowRight') i = (i + 1) % n; else if (e.key === 'ArrowLeft') i = (i + n - 1) % n;
+  else if (e.key === 'Home') i = 0; else if (e.key === 'End') i = n - 1; else return;
+  e.preventDefault(); S.tab = ids[i]; buildTabs(); save(); $('#t-' + S.tab).focus();
+});
+function goNiche(id) {
+  S.tab = 'niches'; S.cat = 'all'; S.q = ''; S.only = false; $('#q').value = ''; buildTabs(); filterNiches();
+  const c = $('#n-' + CSS.escape(id)); if (c) { c.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }); const r = $('#r-' + CSS.escape(id)); if (r) r.focus({ preventScroll: true }); }
+}
+document.getElementById('more').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) goNiche(b.dataset.go); });
+document.getElementById('years').addEventListener('click', e => {
+  const b = e.target.closest('[data-an]'); if (!b || b.dataset.an === S.d.annee) return;
+  snap(); const keep = S.d; S.d = merge(M.dossierVide(b.dataset.an), keep); S.d.annee = b.dataset.an; buildAll(); recalc();
+});
+/* fenêtre (import, copie, récap) : le reste de la page devient inerte, Échap ferme, le focus revient d'où il est parti */
+let ovRetour = null;
+const FOND = ['.skip', 'header', 'main', '#sbar'];
+function ouvrirOv(titre, aide, valeur, importer) {
+  if ($('#ov').hidden) ovRetour = document.activeElement;
+  menuPlus(false);
+  $('#ov-t').textContent = titre; $('#ov-p').textContent = aide; $('#ov-txt').value = valeur || ''; $('#ov-err').textContent = '';
+  $('#ov-ok').hidden = !importer;
+  FOND.forEach(s => { const e = $(s); if (e) e.inert = true; });
+  $('#ov').hidden = false;
+  const t = $('#ov-txt'); t.focus(); if (!importer) t.select();
+}
+function fermerOv() {
+  if ($('#ov').hidden) return;
+  $('#ov').hidden = true;
+  FOND.forEach(s => { const e = $(s); if (e) e.inert = false; });
+  const r = ovRetour, vu = r && r !== document.body && r.isConnected && r.getClientRects().length;
+  const cible = vu ? r : ($('#b-more').getClientRects().length ? $('#b-more') : null);
+  if (cible) cible.focus(); ovRetour = null;
+}
+/* menu « Plus » du téléphone */
+function menuPlus(ouvert) { $('#more-acts').classList.toggle('open', ouvert); $('#b-more').setAttribute('aria-expanded', String(ouvert)); }
+$('#b-more').addEventListener('click', () => menuPlus(!$('#more-acts').classList.contains('open')));
+$('#more-list').addEventListener('click', e => { if (e.target.closest('button')) menuPlus(false); });
+document.addEventListener('click', e => { if ($('#more-acts').classList.contains('open') && !$('#more-acts').contains(e.target)) menuPlus(false); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (!$('#ov').hidden) { e.preventDefault(); fermerOv(); }
+  else if ($('#more-acts').classList.contains('open')) { menuPlus(false); $('#b-more').focus(); }
+});
+function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), 2200); }
+$('#b-undo').addEventListener('click', () => {
+  const s = undo.pop(); if (!s) { toast('Rien à annuler'); return; }
+  const o = JSON.parse(s); if (!o.d) { toast('Rien à annuler'); return; }
+  if (o.cur && o.cur !== S.cur) { if (o.cur === 'B') S.cmp = true; choisir(o.cur); }
+  S.d = o.d; S.ifi = o.ifi; buildAll(); recalc(); toast(S.cmp ? 'Modification annulée sur ' + nomSc(S.cur) : 'Modification annulée');
+});
+$('#b-cmp').addEventListener('click', () => {
+  S.cmp = !S.cmp;
+  if (S.cmp) {
+    const neuf = !S.sc.B; if (neuf) S.sc.B = clone(S.d);
+    toast(neuf ? 'B part des mêmes données que A : modifie B pour voir l\'écart' : 'Comparaison reprise là où tu l\'avais laissée');
+  } else choisir('A');
+  buildAll(); recalc();
+});
+$('#b-ex').addEventListener('click', () => { snap(); S.d = exemple(S.d.annee); S.ex = true; buildAll(); recalc(); });
+$('#b-reset').addEventListener('click', () => { snap(); S.d = M.dossierVide(S.d.annee); S.ifi = emptyIfi(S.d.annee); S.ex = false; buildAll(); recalc(); toast((S.cmp ? nomSc(S.cur) + ' remis à zéro.' : 'Tout est à zéro.') + ' « Annuler » pour revenir en arrière.'); });
+$('#b-copy').addEventListener('click', () => {
+  const txt = JSON.stringify({ format: 'simulateur-impots', version: 2, dossier: S.d, ifi: S.ifi, comparaison: S.cmp && scen('B') ? { A: scen('A'), B: scen('B'), noms: S.nom } : undefined }, null, 1);
+  const montrer = () => ouvrirOv('Copie tes données', 'Sélectionne tout ce texte et copie-le, puis colle-le avec « Importer » là où tu veux retrouver tes données (par exemple dans l\'app de l\'écran d\'accueil).', txt, false);
+  try { navigator.clipboard.writeText(txt).then(() => toast('Données copiées'), montrer); } catch (e) { montrer(); }
+});
+/* ---------- récapitulatif : texte à copier et page à imprimer ---------- */
+function recap() {
+  if (!R) return [];
+  const i = R.impot || {}, f = S.d.foyer || {}, sit = (SIT.find(x => x[0] === f.situation) || [0, f.situation])[1];
+  const T = [];
+  const sec = (t, rows) => { rows = rows.filter(Boolean); if (rows.length) T.push({ t, rows }); };
+  sec('Foyer', [
+    ['Situation', sit], ['Parts', String((R.parts || {}).total || 0).replace('.', ',')],
+    +f.enfants ? ['Enfants à charge', String(f.enfants)] : null
+  ]);
+  sec('Revenus retenus (net)', ((R.revenus || {}).detail || []).filter(x => Math.round(x.net)).map(x => [x.libelle, eur(x.net)]).concat(+S.d.revenus.exceptionnels > 0 ? [['Revenus exceptionnels (système du quotient, 0XX)', eur(S.d.revenus.exceptionnels)]] : []).concat([['Revenu net imposable', eur(R.rni)], ['Revenu fiscal de référence', eur(R.rfr)]]));
+  sec('Impôt sur le revenu', [
+    ['Impôt brut après quotient familial', eur(i.brut)],
+    i.quotientExceptionnels ? ['dont revenus exceptionnels (quotient)', eur(i.quotientExceptionnels)] : null,
+    i.refactionDOM ? ['Réfaction outre-mer', '−' + eur(i.refactionDOM)] : null,
+    i.decote ? ['Décote', '−' + eur(i.decote)] : null,
+    i.reductions ? ['Réductions d\'impôt', '−' + eur(i.reductions)] : null,
+    i.impositionsForfaitaires ? ['Impositions forfaitaires (PFU…)', eur(i.impositionsForfaitaires)] : null,
+    (i.cehr || 0) + (i.cdhr || 0) ? ['CEHR et CDHR', eur((i.cehr || 0) + (i.cdhr || 0))] : null,
+    i.credits ? ['Crédits d\'impôt', '−' + eur(i.credits)] : null,
+    [i.net < 0 ? 'Restitution' : 'Impôt net', eur(Math.abs(i.net || 0))],
+    ['Prélèvements sociaux', eur((R.ps || {}).total)],
+    ['Impôt total', eur(totalDe(R))],
+    ['Taux marginal / taux moyen', pct(i.tmi) + ' / ' + pct(i.tauxMoyen)],
+    R.avance60 ? ['Avance de 60 % en janvier', eur(R.avance60)] : null
+  ]);
+  sec('Niches utilisées (saisi, avantage retenu)', (R.niches || []).filter(n => n.saisi > 0).map(n => [n.nom, eur(n.saisi) + ', ' + eur(n.retenu)]));
+  if (PAS && (PAS.r || PAS.saisi)) sec('Prélèvement à la source', [PAS.r ? ['Taux du foyer', pct(PAS.r.taux)] : null, PAS.saisi ? [PAS.solde < 0 ? 'Remboursé fin juillet' : 'Solde à payer', eur(Math.abs(PAS.solde))] : null]);
+  const x = R.pvImmo; if (x) sec('Plus-value immobilière', [x.exoneree || x.pvBrute <= 0 ? ['Impôt', eur(0) + ' (' + x.motif + ')'] : ['Payé chez le notaire', eur(x.total)]]);
+  if (RA) sec('Enfant majeur', [['Rattaché, total', eur(RA.rattache.total)], ['Seul, total des deux foyers', eur(RA.seul.total)]]);
+  if (S.cmp && scen('B')) { const a = resultat('A'), b = resultat('B'); if (a && b) sec('Comparaison', [['A · ' + nomSc('A'), eur(totalDe(a))], ['B · ' + nomSc('B'), eur(totalDe(b))]]); }
+  if (YR && YR.length > 1) sec('Même dossier, autre année', YR.map(a => ['Revenus ' + a.annee + (a.statut === 'projet' ? ' (projet)' : ''), eur(a.total)]));
+  const al = (R.alertes || []).filter(a => a.niveau === 'attention');
+  if (al.length) T.push({ t: 'Points d\'attention', list: al.map(a => a.texte) });
+  return T;
+}
+const titreRecap = () => `Simulateur impôts · Revenus ${S.d.annee}${R && R.statut === 'projet' ? ' (projet de loi)' : ''}${S.cmp ? ' · ' + nomSc(S.cur) : ''}`;
+const dateJour = () => new Date().toLocaleDateString('fr-FR');
+function recapTexte() {
+  return [titreRecap(), 'Estimation du ' + dateJour() + ', pas un avis d\'imposition.', ''].concat(recap().flatMap(b => ['== ' + b.t + ' ==', ...(b.rows ? b.rows.map(r => r[0] + ' : ' + r[1]) : b.list.map(t => '- ' + t)), ''])).join('\n').replace(/\u202f|\u00a0/g, ' ');
+}
+function recapHtml() {
+  return `<h1>${esc(titreRecap())}</h1><p>Estimation du ${esc(dateJour())}, pas un avis d'imposition.</p>` + recap().map(b => `<h2>${esc(b.t)}</h2>` + (b.rows ? `<table>${b.rows.map(r => `<tr><td>${esc(r[0])}</td><td class="n">${esc(r[1])}</td></tr>`).join('')}</table>` : `<ul>${b.list.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`)).join('');
+}
+$('#b-recap').addEventListener('click', () => {
+  idle(); const txt = recapTexte();
+  const montrer = () => ouvrirOv('Récapitulatif à copier', 'Sélectionne tout ce texte et copie-le dans Notes, un mail ou un document.', txt, false);
+  try { navigator.clipboard.writeText(txt).then(() => toast('Récapitulatif copié : colle-le dans Notes, un mail ou un document'), montrer); } catch (e) { montrer(); }
+});
+const horsCadre = (() => { try { return window.self === window.top; } catch (e) { return false; } })();
+if (horsCadre && typeof window.print === 'function') $('#b-print').hidden = false;
+$('#b-print').addEventListener('click', () => { idle(); $('#print').innerHTML = recapHtml(); window.print(); });
+window.addEventListener('beforeprint', () => { if (!$('#print').innerHTML) { idle(); $('#print').innerHTML = recapHtml(); } });
+window.addEventListener('afterprint', () => { $('#print').innerHTML = ''; });
+$('#b-imp').addEventListener('click', () => ouvrirOv('Importer des données', 'Colle ici le texte obtenu avec « Copier mes données ». Safari et l\'app ajoutée à l\'écran d\'accueil gardent chacune leurs propres données : c\'est aussi le moyen de passer de l\'une à l\'autre.', '', true));
+$('#ov-no').addEventListener('click', fermerOv);
+$('#ov-ok').addEventListener('click', () => {
+  try {
+    const o = JSON.parse($('#ov-txt').value.replace(/[  ]/g, ' '));
+    const d = o.dossier || o; if (!d || typeof d !== 'object' || !d.foyer) throw new Error('format');
+    snap();
+    const c = o.comparaison;
+    if (c && c.A && c.B && c.A.foyer && c.B.foyer) { S.sc.A = dossierDe(c.A); S.sc.B = dossierDe(c.B); Object.assign(S.nom, c.noms || {}); S.cmp = true; S.cur = 'A'; S.d = S.sc.A; }
+    else S.d = merge(M.dossierVide(d.annee || S.d.annee), d);
+    S.ifi = merge(emptyIfi(S.d.annee), o.ifi || {}); S.ex = false;
+    fermerOv(); buildAll(); recalc(); toast('Données importées');
+  } catch (e) { $('#ov-err').textContent = 'Texte illisible : colle exactement ce que « Copier mes données » a produit.'; }
+});
+
+/* ---------- démarrage ---------- */
+load(); buildAll(); recalc(); idle(); icons(); liveOn = true;
+/* hors ligne : seulement quand la page est ouverte directement (site hébergé), jamais dans un cadre */
+if (horsCadre && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+}
+}
+}
+</script>
+</body>
+</html>
