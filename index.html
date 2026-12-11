@@ -596,15 +596,18 @@ const FOYER = [
     { p: 'rattachement.superieur', l: 'Il fait des études supérieures (compté dans 7EF)', t: 'c' }
   ]}
 ];
-const pers = (k, nom, cs, simple) => ({ h: nom, i: 'briefcase', who: k, d: simple ? 'Seulement s\'il a des salaires ou des pensions. Une activité indépendante d\'une personne à charge se saisit dans la colonne 1 (une seule colonne sur la 2042-C-PRO).' : '', f: [
+const pers = (k, nom, cs, simple, ger) => ({ h: nom, i: 'briefcase', who: k, d: simple ? 'Seulement s\'il a des salaires ou des pensions. Une activité indépendante d\'une personne à charge se saisit dans la colonne 1 (une seule colonne sur la 2042-C-PRO).' : '', f: [
   { p: `revenus.${k}.salaires`, l: 'Salaires nets imposables', t: 'm', k: cs[0] },
+].concat(ger ? [
+  { p: `revenus.${k}.gerant`, l: 'Gérant majoritaire, net de cotisations', t: 'm', k: ger }
+] : []).concat([
   { p: `revenus.${k}.heuresSup`, l: 'Heures sup exonérées', t: 'm', k: cs[1] },
   { p: `revenus.${k}.pensions`, l: 'Pensions et retraites', t: 'm', k: cs[2] },
   { p: `revenus.${k}.fraisReelsOption`, l: 'Option pour les frais réels', t: 'c' },
   { p: `revenus.${k}.fraisReels`, l: 'Frais réels', t: 'm', k: cs[3], iff: `revenus.${k}.fraisReelsOption` },
   { p: `revenus.${k}.apprenti`, l: 'Apprenti (salaire exonéré en partie)', t: 'c' },
   { p: `revenus.${k}.etudiant`, l: 'Étudiant de moins de 26 ans (job)', t: 'c' }
-].concat(simple ? [] : [
+]).concat(simple ? [] : [
   { t: 'sub', l: 'Activité indépendante (micro-entreprise, BNC)', i: 'store', d: 'Chiffre d\'affaires brut : le simulateur applique l\'abattement forfaitaire du régime micro. Cases de la 2042-C-PRO.', f: [
     { p: `revenus.${k}.microBicVente`, l: 'Micro-BIC, ventes de marchandises', t: 'm', k: cs[4] },
     { p: `revenus.${k}.microBicServices`, l: 'Micro-BIC, prestations de services', t: 'm', k: cs[5] },
@@ -616,10 +619,10 @@ const pers = (k, nom, cs, simple) => ({ h: nom, i: 'briefcase', who: k, d: simpl
   ]}
 ])});
 const REVENUS = [
-  pers('d1', 'Déclarant 1', ['1AJ', '1GH', '1AS', '1AK', '5KO', '5KP', '5HQ', '5KU', '5TA 5TB 5TE', '5QC', '5QE']),
-  pers('d2', 'Déclarant 2', ['1BJ', '1HH', '1BS', '1BK', '5LO', '5LP', '5IQ', '5LU', '5UA 5UB 5UE', '5RC', '5RE']),
-  pers('pac', 'Personne à charge 1', ['1CJ', '1IH', '1CS', '1CK', '5MO', '5MP', '5JQ', '5MU', '5VA 5VB 5VE', '5SC', '5SE']),
-  pers('pac2', 'Personne à charge 2', ['1DJ', '1JH', '1DS', '1DK'], true),
+  pers('d1', 'Déclarant 1', ['1AJ', '1GH', '1AS', '1AK', '5KO', '5KP', '5HQ', '5KU', '5TA 5TB 5TE', '5QC', '5QE'], false, '1GB'),
+  pers('d2', 'Déclarant 2', ['1BJ', '1HH', '1BS', '1BK', '5LO', '5LP', '5IQ', '5LU', '5UA 5UB 5UE', '5RC', '5RE'], false, '1HB'),
+  pers('pac', 'Personne à charge 1', ['1CJ', '1IH', '1CS', '1CK', '5MO', '5MP', '5JQ', '5MU', '5VA 5VB 5VE', '5SC', '5SE'], false, '1IB'),
+  pers('pac2', 'Personne à charge 2', ['1DJ', '1JH', '1DS', '1DK'], true, '1JB'),
   pers('pac3', 'Personne à charge 3', ['1EJ', '1KH', '1ES', '1EK'], true),
   { h: 'Location meublée (LMNP)', i: 'bed-double', d: 'Micro-BIC : recettes brutes, le simulateur applique l\'abattement. Réel : recettes, charges et amortissements de la liasse 2031 ; l\'amortissement ne peut pas créer de déficit, le surplus est reporté.', f: [
     { p: 'revenus.meubleRegime', l: 'Régime', t: 'sel', o: [['micro', 'Micro-BIC'], ['reel', 'Réel (liasse 2031)']] },
@@ -875,7 +878,7 @@ const nbEnf = () => gv('foyer.enfants') + gv('foyer.enfantsAlternes');
 /* ok : vrai coché, faux à vérifier ; sans ok, simple rappel ; si : n'apparaît que quand c'est utile */
 const CK = {
   1: [
-    { l: 'Salaires ou pensions de chaque déclarant (1AJ, 1BJ, 1AS)', ok: () => ['d1', 'd2'].some(k => gv(`revenus.${k}.salaires`) + gv(`revenus.${k}.pensions`) > 0) },
+    { l: 'Salaires ou pensions de chaque déclarant (1AJ, 1BJ, 1AS)', ok: () => ['d1', 'd2'].some(k => gv(`revenus.${k}.salaires`) + gv(`revenus.${k}.gerant`) + gv(`revenus.${k}.pensions`) > 0) },
     { l: 'Revenus des enfants rattachés (1CJ, 1DJ, 1EJ)', si: () => nbEnf() > 0, ok: () => ['pac', 'pac2', 'pac3'].some(k => gv(`revenus.${k}.salaires`) + gv(`revenus.${k}.pensions`) > 0) },
     { l: 'Frais réels, seulement s\'ils dépassent 10 % des salaires', ok: () => ['d1', 'd2', 'pac'].some(k => get(`revenus.${k}.fraisReelsOption`)) },
     { l: 'Micro-entreprise ou BNC (2042-C-PRO)', ok: () => ['d1', 'd2', 'pac'].some(k => ['microBicVente', 'microBicServices', 'microBnc', 'microBncNonPro', 'bncControle'].some(c => gv(`revenus.${k}.${c}`) > 0)) },
@@ -897,7 +900,7 @@ const CK = {
   4: [
     { l: 'Dons (7UF, 7UD)', ok: () => nv('7UF') || nv('7UD') },
     { l: 'Frais de scolarité : collège, lycée, supérieur (onglet Foyer)', si: () => nbEnf() > 0, ok: () => gv('foyer.enfantsCollege') + gv('foyer.enfantsLycee') + gv('foyer.enfantsSup') > 0 },
-    { l: 'Investissements : FCPI (7GQ, 7GR), PME (7CF)', ok: () => nv('7GQ') || nv('7GR') || nv('7CF') },
+    { l: 'Investissements : FCPI (7GQ, 7GR), PME (7CI)', ok: () => nv('7GQ') || nv('7GR') || nv('7CI') },
     { l: 'Plafond global de 10 000 € : jauge ci-dessous' }
   ],
   5: [
@@ -1025,7 +1028,7 @@ function refreshVis() {
   const nPac = ['enfants', 'enfantsAlternes', 'invalidesACharge'].reduce((s, c) => s + (+get('foyer.' + c) || 0), 0);
   [['pac2', 2], ['pac3', 3]].forEach(([k, n]) => {
     const r = get('revenus.' + k) || {};
-    const rempli = ['salaires', 'heuresSup', 'pensions'].some(c => +r[c] > 0);
+    const rempli = ['salaires', 'gerant', 'heuresSup', 'pensions'].some(c => +r[c] > 0);
     document.querySelectorAll(`[data-who="${k}"]`).forEach(e => { e.hidden = nPac < n && !rempli; });
   });
   document.querySelectorAll('[data-iff]').forEach(e => {

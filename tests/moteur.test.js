@@ -580,3 +580,30 @@ test('anciennes sauvegardes sans colonnes 2 et 3 : relues sans erreur', () => {
   const r = M.calculer(d);
   assert.equal(Math.round(r.rbg), 27000);
 });
+
+// Gérants majoritaires (art. 62 CGI, cases 1GB à 1JB) : même catégorie que les salaires, payés par acompte
+test('gérant art. 62 : même impôt qu\'un salaire, un seul abattement de 10 %', () => {
+  const sal = M.dossierVide('2025'); sal.revenus.d1.salaires = 50000;
+  const ger = M.dossierVide('2025'); ger.revenus.d1.gerant = 50000;
+  const mix = M.dossierVide('2025'); mix.revenus.d1.salaires = 30000; mix.revenus.d1.gerant = 20000;
+  const a = M.calculer(sal), b = M.calculer(ger), c = M.calculer(mix);
+  assert.equal(b.impot.net, a.impot.net);
+  assert.equal(c.impot.net, a.impot.net);
+  proche(b.rni, 45000, 1, 'RNI après 10 %');
+});
+
+test('gérant art. 62 : abattement de 10 % plafonné une seule fois par personne', () => {
+  const d = M.dossierVide('2025'); d.revenus.d1.salaires = 100000; d.revenus.d1.gerant = 100000;
+  const r = M.calculer(d);
+  const P = 14555; // plafond 2025 de l'abattement de 10 %
+  proche(r.rni, 200000 - P, 1);
+});
+
+test('gérant art. 62 : prélevé par acompte, pas par retenue de la société', () => {
+  const d = M.dossierVide('2025'); d.revenus.d1.gerant = 60000;
+  const p = M.pas(d), base = M.calculer(d).pasBase.membres.d1;
+  assert.equal(base.ras, 0);
+  proche(base.independants, 54000, 1, 'acompte sur le net après 10 %');
+  assert.ok(p.etapes.some(e => /Acompte d'impôt/.test(e.libelle)));
+  assert.ok(!p.etapes.some(e => /Retenue à la source/.test(e.libelle)));
+});

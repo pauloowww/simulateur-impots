@@ -357,7 +357,7 @@
     /* ---------- Immobilier locatif ---------- */
     {
       id: 'pinel', nom: 'Pinel, réduction annuelle en cours', categorie: 'immobilier',
-      type: 'reduction', mode: 'reduction', cases: ['7QA', '7QB', '7QC', '7QD'], plafonnement: '10k', avance60: true, rang: 20,
+      type: 'reduction', mode: 'reduction', cases: ['7RB', '7RF', '7KM', '7JN', '7JO', '7JV', '7JW', '7JI', '7JJ', '7IA', '7IB', '7KN', '7KO'], plafonnement: '10k', avance60: true, rang: 20,
       saisie: { libelle: 'Réduction de l\'année (prix plafonné × taux ÷ durée)', min: 0, max: 8000, pas: 10 },
       plafondTexte: '300 000 € et 5 500 €/m², deux logements par an. Taux sur 6, 9 ou 12 ans : 12, 18, 21 % (2014-2022), 10,5, 15, 17,5 % (2023), 9, 12, 14 % (2024). Exemple : 200 000 € en 2024 sur 9 ans donnent 200 000 × 12 % ÷ 9 = 2 667 € par an.',
       aide: 'Les acquisitions ont pris fin le 31/12/2024 : seuls les investissements en cours continuent de donner une réduction. Saisis la réduction annuelle qui figure sur ta déclaration.',
@@ -390,7 +390,7 @@
     },
     {
       id: 'scellierDuflot', nom: 'Scellier, Duflot : réduction en cours', categorie: 'immobilier',
-      type: 'reduction', mode: 'reduction', cases: ['7FW', '7FX', '7GH', '7GI'], plafonnement: '10k', avance60: true, rang: 24,
+      type: 'reduction', mode: 'reduction', cases: ['7FW', '7FX', '7RT', '7RU'], plafonnement: '10k', avance60: true, rang: 24,
       saisie: { libelle: 'Réduction annuelle reportée sur la déclaration', min: 0, max: 6000, pas: 10 },
       plafondTexte: 'Montant déjà calculé lors de l\'investissement. Les avantages acquis avant 2013 relèvent des anciens plafonds (25 000 € + 10 % en 2009 jusqu\'à 18 000 € + 4 % en 2012).',
       aide: 'Dispositifs fermés, seules les réductions étalées en cours restent à imputer.',
@@ -424,7 +424,7 @@
     /* ---------- Entreprises ---------- */
     {
       id: 'pme', nom: 'Souscription au capital de PME (IR-PME)', categorie: 'entreprises',
-      type: 'reduction', taux: 0.18, cases: ['7CI', '7CF'], plafonnement: '10k', rang: 83, reportable: true,
+      type: 'reduction', taux: 0.18, cases: ['7CI'], plafonnement: '10k', rang: 83, reportable: true,
       calc: 'pme', plafond: { seul: 50000, couple: 100000 }, saisie: { libelle: 'Versements au capital', min: 0, max: 100000, pas: 500 },
       plafondTexte: '50 000 € (personne seule) ou 100 000 € (couple), en commun avec ESUS et SFS. Excédent de versements reportable 4 ans ; part écrêtée par le plafond global reportable 5 ans (7CY à 7GY).',
       aide: 'Parts de PME non cotées de moins de 7 ans, conservées 5 ans. Le cours indique 25 % : c\'est le taux majoré temporaire, la notice 2025 applique 18 %.',
@@ -519,7 +519,7 @@
     /* ---------- Outre-mer ---------- */
     {
       id: 'girardin', nom: 'Girardin industriel (outre-mer)', categorie: 'outre-mer',
-      type: 'reduction', mode: 'reduction', cases: ['HSA', 'HSB'], plafonnement: '18k', rang: 30, partPlafond: 0.44,
+      type: 'reduction', mode: 'reduction', cases: ['HLS', 'HLT'], plafonnement: '18k', rang: 30, partPlafond: 0.44,
       saisie: { libelle: 'Réduction d\'impôt obtenue (montant annoncé par le monteur)', min: 0, max: 60000, pas: 100 },
       plafondTexte: 'Plafond spécifique outre-mer (40 000 €, à vérifier) puis plafond global de 18 000 €, où la réduction ne compte que pour sa part non rétrocédée (44 % avec rétrocession de 56 %, 34 % avec 66 %).',
       aide: 'Investissement productif outre-mer via un monteur : l\'apport est inférieur à la réduction obtenue (rentabilité en un an). Le simulateur retient 44 % de la réduction dans le plafond global.',
@@ -527,7 +527,7 @@
     },
     {
       id: 'logementOutreMer', nom: 'Logement social outre-mer (Girardin logement)', categorie: 'outre-mer',
-      type: 'reduction', mode: 'reduction', cases: ['HXA'], plafonnement: '18k', rang: 31, partPlafond: 0.35,
+      type: 'reduction', mode: 'reduction', cases: ['HYJ'], plafonnement: '18k', rang: 31, partPlafond: 0.35,
       saisie: { libelle: 'Réduction d\'impôt obtenue', min: 0, max: 40000, pas: 100 },
       plafondTexte: 'Plafond spécifique outre-mer puis plafond global de 18 000 €, pour la seule part non rétrocédée (35 % retenus ici, taux à vérifier).',
       aide: 'Logements sociaux outre-mer (art. 199 undecies C). Pas d\'avance en janvier.',
@@ -535,7 +535,7 @@
     },
     {
       id: 'pinelOutreMer', nom: 'Pinel outre-mer, réduction annuelle', categorie: 'outre-mer',
-      type: 'reduction', mode: 'reduction', cases: ['7QE', '7QF', '7QG', '7QH'], plafonnement: '18k', avance60: true, rang: 32,
+      type: 'reduction', mode: 'reduction', cases: ['7RD', '7RH', '7MM', '7JP', '7JQ', '7JX', '7JY', '7JK', '7JL', '7IC', '7ID', '7KP', '7KQ'], plafonnement: '18k', avance60: true, rang: 32,
       saisie: { libelle: 'Réduction de l\'année', min: 0, max: 12000, pas: 10 },
       plafondTexte: 'Taux de 23 %, 29 % ou 32 % selon la durée (2014-2022), puis 21,5 à 29 % (2023) et 20 à 26 % (2024). Plafond global de 18 000 €.',
       aide: 'Acquisitions terminées le 31/12/2024, réductions en cours.', source: B26, statut2026: 'inchangé (réductions en cours)'

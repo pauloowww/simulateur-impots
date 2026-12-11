@@ -44,7 +44,9 @@
   /* Dossier vide et normalisation                                       */
   /* ------------------------------------------------------------------ */
   const personne = () => ({
-    salaires: 0, heuresSup: 0, pensions: 0, fraisReelsOption: false, fraisReels: 0, apprenti: false, etudiant: false,
+    salaires: 0, heuresSup: 0, pensions: 0,
+    gerant: 0, // rémunération de gérant majoritaire (art. 62 CGI, 1GB à 1JB), nette de cotisations sociales, avant 10 % ; payée par acompte, pas retenue par la société
+    fraisReelsOption: false, fraisReels: 0, apprenti: false, etudiant: false,
     // Activité indépendante, par déclarant (2042-C-PRO, une colonne par personne)
     microBicVente: 0, microBicServices: 0, microBnc: 0, microBncNonPro: 0, bncControle: 0, versementLiberatoire: false,
     bncDeficit: 0 // déficit BNC professionnel de l'année (déclaration contrôlée), imputé sur le revenu global
@@ -270,20 +272,23 @@
     const membresInd = couple ? ['d1', 'd2', 'pac'] : ['d1', 'pac'];
     const nomM = { d1: 'déclarant 1', d2: 'déclarant 2', pac: 'personne à charge 1', pac2: 'personne à charge 2', pac3: 'personne à charge 3' };
     const IND = ['microBicVente', 'microBicServices', 'microBnc', 'microBncNonPro', 'bncControle'];
-    if (!couple && (pos(R.d2.salaires) || pos(R.d2.pensions) || IND.some(c => pos(R.d2[c])))) al('info', 'Revenus du déclarant 2 ignorés : la situation de famille n\'est pas « marié » ou « pacsé ».');
+    if (!couple && (pos(R.d2.salaires) || pos(R.d2.gerant) || pos(R.d2.pensions) || IND.some(c => pos(R.d2[c])))) al('info', 'Revenus du déclarant 2 ignorés : la situation de famille n\'est pas « marié » ou « pacsé ».');
     let salNetTotal = 0, hsExo = 0, baseSyndicats = 0;
     const actPer = { d1: 0, d2: 0 };
     // Bases du prélèvement à la source, par membre : salaires avant abattement de 10 % (et nets après), pensions
-    const pasM = Object.fromEntries(['d1', 'd2'].concat(PACS).map(k => [k, { sal: 0, salNet: 0, pens: 0, pensNet: 0, ind: 0 }]));
+    const pasM = Object.fromEntries(['d1', 'd2'].concat(PACS).map(k => [k, { sal: 0, salNet: 0, pens: 0, pensNet: 0, ind: 0, gerNet: 0 }]));
     for (const k of membres) {
       const x = R[k];
       const hs = pos(x.heuresSup), hsEx = Math.min(hs, P.exon.heuresSup);
       hsExo += hsEx;
       if (hs > hsEx) al('info', `Heures sup du ${nomM[k]} : ${eur(hs - hsEx)} au-delà de ${eur(P.exon.heuresSup)} ajoutés aux salaires imposables.`);
-      const sal = pos(x.salaires) + (hs - hsEx);
+      const ger = pos(x.gerant);
+      const salSeul = pos(x.salaires) + (hs - hsEx);
+      // Art. 62 : même catégorie que les salaires, un seul abattement de 10 % (ou frais réels) par personne (BOI-RSA-GER-20)
+      const sal = salSeul + ger;
       let exon = 0;
-      if (x.apprenti) exon += Math.min(sal, P.exon.apprenti);
-      if (x.etudiant) exon += Math.min(sal - exon, P.exon.etudiant);
+      if (x.apprenti) exon += Math.min(salSeul, P.exon.apprenti);
+      if (x.etudiant) exon += Math.min(salSeul - exon, P.exon.etudiant);
       const salImp = sal - exon;
       let abat = 0;
       if (x.fraisReelsOption) {
@@ -293,12 +298,14 @@
         abat = Math.min(salImp, Math.min(P.salaires.max, Math.max(P.salaires.min, salImp * P.salaires.taux)));
       }
       const net = salImp - abat;
-      if (sal > 0) detail.push({ libelle: 'Salaires, ' + nomM[k], brut: r2(sal), abattement: r2(exon + abat), net: r2(net) });
+      if (sal > 0) detail.push({ libelle: (ger > 0 ? (salSeul > 0 ? 'Salaires et rémunération de gérant, ' : 'Rémunération de gérant (art. 62), ') : 'Salaires, ') + nomM[k], brut: r2(sal), abattement: r2(exon + abat), net: r2(net) });
       if (exon > 0) et(`Salaire exonéré, ${nomM[k]}`, r2(exon), (x.apprenti ? `apprenti jusqu'à ${eur(P.exon.apprenti)}` : '') + (x.apprenti && x.etudiant ? ', ' : '') + (x.etudiant ? `job étudiant jusqu'à ${eur(P.exon.etudiant)}` : ''));
       salNetTotal += net;
-      pasM[k].sal += salImp; pasM[k].salNet += net;
+      // Prélèvement à la source : salaires en retenue (avant 10 %), gérant en acompte (net après sa part de l'abattement, BOI-IR-PAS-20-10-20-40)
+      const gerNet = salImp > 0 ? net * ger / salImp : 0;
+      pasM[k].sal += salImp - ger; pasM[k].salNet += net - gerNet; pasM[k].gerNet += gerNet;
       if (k === 'd1' || k === 'd2') actPer[k] += net;
-      if (!x.fraisReelsOption) baseSyndicats += sal;
+      if (!x.fraisReelsOption) baseSyndicats += salSeul;
       baseSyndicats += pos(x.pensions);
     }
     // Pensions : 10 % par pensionné (minimum), plafond par foyer
@@ -954,7 +961,7 @@
         membres: Object.fromEntries(['d1', 'd2', 'pac'].map(k => {
           const ks = k === 'pac' ? PACS : [k];
           const s = f => somme(ks.map(j => pasM[j][f]));
-          return [k, { ras: r2(s('sal') + s('pens')), net: r2(s('salNet') + s('pensNet')), independants: r2(Math.max(0, indPro[k] - indVl[k])) }];
+          return [k, { ras: r2(s('sal') + s('pens')), net: r2(s('salNet') + s('pensNet')), independants: r2(Math.max(0, indPro[k] - indVl[k]) + s('gerNet')) }];
         })),
         foncier: r2(foncierNet - deficitFoncierGlobal), meubles: r2(meubleNet), bncNonPro: r2(bncNonProNet),
         capitauxBareme: r2(capBareme), versementLiberatoire: r2(vlNet), vlImpot: r2(vlImpot), exceptionnels: r2(exc)
@@ -1010,9 +1017,9 @@
       out.push({ titre: 'Étaler tes investissements défiscalisants', gain: Math.round(base.plafonnementGlobal.ecrete), detail: `Le plafond global écrête ${eur(base.plafonnementGlobal.ecrete)} cette année. Reporter une souscription sur l'an prochain ou passer par des niches hors plafond (Malraux, monuments historiques, dons).`, nicheId: null });
     }
     // Frais réels
-    const sal = ['d1', 'd2'].filter(k => k === 'd1' || couple).filter(k => pos(d.revenus[k].salaires) > 0 && !d.revenus[k].fraisReelsOption);
+    const sal = ['d1', 'd2'].filter(k => k === 'd1' || couple).filter(k => pos(d.revenus[k].salaires) + pos(d.revenus[k].gerant) > 0 && !d.revenus[k].fraisReelsOption);
     sal.forEach(k => {
-      const s = pos(d.revenus[k].salaires), P = params(d.annee);
+      const s = pos(d.revenus[k].salaires) + pos(d.revenus[k].gerant), P = params(d.annee);
       const ab = Math.min(P.salaires.max, Math.max(P.salaires.min, s * P.salaires.taux));
       out.push({ titre: `Comparer avec les frais réels (${k === 'd1' ? 'déclarant 1' : 'déclarant 2'})`, gain: 0, detail: `Les frais réels deviennent intéressants au-delà de ${eur(ab)} (trajets, repas, double résidence, formation).`, nicheId: null });
     });
@@ -1125,7 +1132,7 @@
     const taux = arr(tauxBrut);
     et('Impôt du foyer avant réductions et crédits', r2(irBase), pb.exceptionnels > 0 ? 'hors revenus exceptionnels' : 'après décote');
     if (partPAS < 1) et('Part de cet impôt due aux revenus prélevés', r2(irPAS), `${pct(partPAS)} des revenus nets (revenus du capital au barème exclus)`);
-    et('Revenus soumis au prélèvement', r2(denom), 'salaires et pensions imposables avant 10 %, bénéfices, foncier, meublés');
+    et('Revenus soumis au prélèvement', r2(denom), 'salaires et pensions imposables avant 10 %, bénéfices, gérants après 10 %, foncier, meublés');
     et('Taux du foyer', taux, `${eur(irPAS)} / ${eur(denom)}, arrondi au dixième`);
 
     // Taux individualisé (couple) : estimation selon l'art. 204 M
@@ -1162,7 +1169,7 @@
     const ps = P.ps || {};
     const acomptePS = Math.round((fo * (ps.foncier || 0) + me * (ps.meuble || 0) + bn * (ps.bncNonPro || 0)) / 12);
     if (mensuel.total) et('Retenue à la source par mois', mensuel.total, 'taux du foyer × salaires et pensions / 12');
-    if (acompte) et('Acompte d\'impôt par mois', acompte, 'taux du foyer × bénéfices et revenus fonciers / 12');
+    if (acompte) et('Acompte d\'impôt par mois', acompte, 'taux du foyer × bénéfices, rémunérations de gérant et revenus fonciers / 12');
     if (acomptePS) et('Acompte de prélèvements sociaux par mois', acomptePS, 'foncier, meublés, BNC non professionnels');
 
     // Taux non personnalisé (grille neutre)
