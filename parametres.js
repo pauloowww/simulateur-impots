@@ -72,6 +72,15 @@
     // PASS 2021 et 2022 : 41 136 € ; 2023 : 43 992 € ; 2024 : 46 368 €. Notice 2041, épargne retraite.
     per: { taux: 0.10, min: 4637, max: 37094, report: [{ an: 2022, min: 4114 }, { an: 2023, min: 4114 }, { an: 2024, min: 4399 }] },
     pfu: 0.128,
+    // PASS de l'année des revenus : plafond du PER des indépendants (6OS), 10 % du bénéfice jusqu'à 8 PASS + 15 % entre 1 et 8 PASS, minimum 10 % du PASS
+    pass: 47100,
+    // Actions gratuites (décision depuis le 31/12/2016) : abattement de 50 % jusqu'à 300 000 € de gain par an (1TZ, 1WZ) ;
+    // au-delà (1TT, 1UT), salaires avec prélèvements sociaux d'activité (9,7 %) et contribution salariale de 10 %. Brochure IR 2026, p. 111.
+    aga: { abatt: 0.5, seuil: 300000, contribSalariale: 0.10, psActivite: 0.097 },
+    // BSPCE : 19 % (souscrits avant 2018, 3SJ), 30 % (activité depuis moins de 3 ans, 3SK), sinon 12,8 % (3TJ, 3PC)
+    bspce: { taux30: 0.30, taux19: 0.19 },
+    // Abattement fixe des dirigeants de PME partant à la retraite (art. 150-0 D ter, 3VA)
+    pvDirigeantAbattFixe: 500000,
     // Meublé non professionnel : revenu du patrimoine au taux général de 18,6 % (F2329) ; seuls fonciers et plus-values immobilières restent à 17,2 %.
     ps: { dividendes: 0.172, interets: 0.172, plusValues: 0.186, crypto: 0.186, assuranceVie: 0.172, foncier: 0.172, meuble: 0.186, bncNonPro: 0.186 },
     assuranceVie: { abattSeul: 4600, abattCouple: 9200, taux: 0.075, tauxSup: 0.128 },
@@ -177,6 +186,7 @@
     // Versements 2026 : plafond non utilisé des années 2023, 2024, 2025 (notice 2041 revenus 2025).
     // La LF 2026 porte le report à 5 ans : effet sur les plafonds 2021 et 2022 à vérifier.
     per: { taux: 0.10, min: 4710, max: 37680, report: [{ an: 2023, min: 4114 }, { an: 2024, min: 4399 }, { an: 2025, min: 4637 }] },
+    pass: 48060, // PASS 2026, à vérifier
     ps: { dividendes: 0.186, interets: 0.186, plusValues: 0.186, crypto: 0.186, assuranceVie: 0.172, foncier: 0.172, meuble: 0.186, bncNonPro: 0.186 },
     forfaitHebergementEnfant: 4161 // projection + 2,1 %, à vérifier
   });

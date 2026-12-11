@@ -1,6 +1,6 @@
 # Simulateur d'impôt sur le revenu
 
-Estimation de l'impôt sur le revenu français : revenus 2025 (loi de finances 2026) et revenus 2026 (projet de loi de finances 2027, tant que la loi n'est pas publiée). Niches fiscales, versements PER, micro-entreprise et BNC, foncier et meublés, revenus du capital, plus-value immobilière, rattachement au foyer des parents, domicile en métropole ou en outre-mer (réfaction de l'impôt), prélèvement à la source, IFI, comparaison de deux scénarios et vue sur plusieurs années.
+Estimation de l'impôt sur le revenu français : revenus 2025 (loi de finances 2026) et revenus 2026 (projet de loi de finances 2027, tant que la loi n'est pas publiée). Niches fiscales, versements PER (salariés et indépendants), sorties de PER, gérants majoritaires, micro-entreprise et BNC, foncier et meublés, revenus du capital, assurance-vie case par case, plus-values de titres (PEA, crypto, départ en retraite d'un dirigeant), actions gratuites et BSPCE, plus-value immobilière, rattachement au foyer des parents, domicile en métropole ou en outre-mer (réfaction de l'impôt), prélèvement à la source, IFI, comparaison de deux scénarios et vue sur plusieurs années.
 
 **Ce n'est pas un avis d'imposition.** Les montants sont des estimations à vérifier sur impots.gouv.fr. Les paramètres non confirmés par un texte officiel portent la mention « à vérifier », dans `parametres.js` et dans les alertes de la page.
 

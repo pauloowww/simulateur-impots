@@ -596,13 +596,18 @@ const FOYER = [
     { p: 'rattachement.superieur', l: 'Il fait des études supérieures (compté dans 7EF)', t: 'c' }
   ]}
 ];
-const pers = (k, nom, cs, simple, ger) => ({ h: nom, i: 'briefcase', who: k, d: simple ? 'Seulement s\'il a des salaires ou des pensions. Une activité indépendante d\'une personne à charge se saisit dans la colonne 1 (une seule colonne sur la 2042-C-PRO).' : '', f: [
+const pers = (k, nom, cs, simple, ger, o) => (o = o || {}, { h: nom, i: 'briefcase', who: k, d: simple ? 'Seulement s\'il a des salaires ou des pensions. Une activité indépendante d\'une personne à charge se saisit dans la colonne 1 (une seule colonne sur la 2042-C-PRO).' : '', f: [
   { p: `revenus.${k}.salaires`, l: 'Salaires nets imposables', t: 'm', k: cs[0] },
 ].concat(ger ? [
-  { p: `revenus.${k}.gerant`, l: 'Gérant majoritaire, net de cotisations', t: 'm', k: ger }
+  { p: `revenus.${k}.gerant`, l: 'Gérant majoritaire, net de cotisations, avant PER', t: 'm', k: ger }
+] : []).concat(o.tns ? [
+  { p: `revenus.${k}.perTns`, l: 'Versements PER déduits du bénéfice (gérant ou BNC contrôlé)', t: 'm', k: o.tns }
+] : []).concat(o.aga ? [
+  { p: `revenus.${k}.agaSup300k`, l: 'Actions gratuites, gain au-delà de 300 000 €', t: 'm', k: o.aga }
 ] : []).concat([
   { p: `revenus.${k}.heuresSup`, l: 'Heures sup exonérées', t: 'm', k: cs[1] },
   { p: `revenus.${k}.pensions`, l: 'Pensions et retraites', t: 'm', k: cs[2] },
+  { p: `revenus.${k}.perCapital`, l: 'Sortie de PER en capital, part des versements déduits', t: 'm', k: o.cap },
   { p: `revenus.${k}.fraisReelsOption`, l: 'Option pour les frais réels', t: 'c' },
   { p: `revenus.${k}.fraisReels`, l: 'Frais réels', t: 'm', k: cs[3], iff: `revenus.${k}.fraisReelsOption` },
   { p: `revenus.${k}.apprenti`, l: 'Apprenti (salaire exonéré en partie)', t: 'c' },
@@ -613,16 +618,16 @@ const pers = (k, nom, cs, simple, ger) => ({ h: nom, i: 'briefcase', who: k, d: 
     { p: `revenus.${k}.microBicServices`, l: 'Micro-BIC, prestations de services', t: 'm', k: cs[5] },
     { p: `revenus.${k}.microBnc`, l: 'Micro-BNC professionnel, recettes', t: 'm', k: cs[6] },
     { p: `revenus.${k}.microBncNonPro`, l: 'BNC non professionnels (micro), recettes', t: 'm', k: cs[7] },
-    { p: `revenus.${k}.bncControle`, l: 'BNC professionnel, déclaration contrôlée : bénéfice net (2035)', t: 'm', k: cs[9] },
+    { p: `revenus.${k}.bncControle`, l: 'BNC professionnel, déclaration contrôlée : bénéfice net avant PER (2035)', t: 'm', k: cs[9] },
     { p: `revenus.${k}.bncDeficit`, l: 'BNC professionnel, déclaration contrôlée : déficit (2035)', t: 'm', k: cs[10] },
     { p: `revenus.${k}.versementLiberatoire`, l: `Versement libératoire (cases ${cs[8]})`, t: 'c' }
   ]}
 ])});
 const REVENUS = [
-  pers('d1', 'Déclarant 1', ['1AJ', '1GH', '1AS', '1AK', '5KO', '5KP', '5HQ', '5KU', '5TA 5TB 5TE', '5QC', '5QE'], false, '1GB'),
-  pers('d2', 'Déclarant 2', ['1BJ', '1HH', '1BS', '1BK', '5LO', '5LP', '5IQ', '5LU', '5UA 5UB 5UE', '5RC', '5RE'], false, '1HB'),
-  pers('pac', 'Personne à charge 1', ['1CJ', '1IH', '1CS', '1CK', '5MO', '5MP', '5JQ', '5MU', '5VA 5VB 5VE', '5SC', '5SE'], false, '1IB'),
-  pers('pac2', 'Personne à charge 2', ['1DJ', '1JH', '1DS', '1DK'], true, '1JB'),
+  pers('d1', 'Déclarant 1', ['1AJ', '1GH', '1AS', '1AK', '5KO', '5KP', '5HQ', '5KU', '5TA 5TB 5TE', '5QC', '5QE'], false, '1GB', { tns: '6OS', cap: '1AI', aga: '1TT' }),
+  pers('d2', 'Déclarant 2', ['1BJ', '1HH', '1BS', '1BK', '5LO', '5LP', '5IQ', '5LU', '5UA 5UB 5UE', '5RC', '5RE'], false, '1HB', { tns: '6OT', cap: '1BI', aga: '1UT' }),
+  pers('pac', 'Personne à charge 1', ['1CJ', '1IH', '1CS', '1CK', '5MO', '5MP', '5JQ', '5MU', '5VA 5VB 5VE', '5SC', '5SE'], false, '1IB', { tns: '6OU', cap: '1CI' }),
+  pers('pac2', 'Personne à charge 2', ['1DJ', '1JH', '1DS', '1DK'], true, '1JB', { cap: '1DI' }),
   pers('pac3', 'Personne à charge 3', ['1EJ', '1KH', '1ES', '1EK'], true),
   { h: 'Location meublée (LMNP)', i: 'bed-double', d: 'Micro-BIC : recettes brutes, le simulateur applique l\'abattement. Réel : recettes, charges et amortissements de la liasse 2031 ; l\'amortissement ne peut pas créer de déficit, le surplus est reporté.', f: [
     { p: 'revenus.meubleRegime', l: 'Régime', t: 'sel', o: [['micro', 'Micro-BIC'], ['reel', 'Réel (liasse 2031)']] },
@@ -672,16 +677,39 @@ const CAPITAUX = [
     { p: 'capitaux.interets', l: 'Intérêts et produits de placement', t: 'm', k: '2TR' },
     { p: 'capitaux.acompte2CK', l: 'Acompte déjà prélevé (12,8 %)', t: 'm', k: '2CK' },
     { p: 'capitaux.csgDeductible', l: 'Base de CSG déductible', t: 'm', k: '2BH' },
+    { p: 'capitaux.perProduits', l: 'Sortie de PER en capital, part des gains', t: 'm', k: '2TZ' },
     { p: 'capitaux.optionBareme', l: 'Option pour le barème progressif', t: 'c', k: '2OP' }
   ]},
   { h: 'Plus-values', i: 'trending-up', f: [
-    { p: 'capitaux.plusValues', l: 'Plus-values de valeurs mobilières', t: 'm', k: '3VG' },
-    { p: 'capitaux.abattementDureeDetention', l: 'Abattement pour durée de détention', t: 'm', k: '3SG' },
-    { p: 'capitaux.crypto', l: 'Plus-values sur crypto-actifs', t: 'm', k: '3AN' }
+    { p: 'capitaux.plusValues', l: 'Plus-values de cession de titres', t: 'm', k: '3VG' },
+    { p: 'capitaux.moinsValues', l: 'Moins-values des 10 années précédentes à imputer', t: 'm' },
+    { p: 'capitaux.abattementDureeDetention', l: 'Abattement pour durée de détention (titres achetés avant 2018, option barème)', t: 'm', k: '3SG' },
+    { p: 'capitaux.pea', l: 'Gain d\'un PEA clos avant 5 ans', t: 'm', k: '3VT' },
+    { p: 'capitaux.crypto', l: 'Plus-values sur crypto-actifs', t: 'm', k: '3AN' },
+    { p: 'capitaux.cryptoBareme', l: 'Option barème pour les crypto-actifs', t: 'c', k: '3CN' },
+    { t: 'sub', l: 'Dirigeant partant à la retraite', i: 'briefcase', d: 'Cession des titres de sa société au départ en retraite : abattement fixe de 500 000 €, ou abattement renforcé avec l\'option barème (titres achetés avant 2018).', f: [
+      { p: 'capitaux.pvDirigeant', l: 'Plus-value avant abattement', t: 'm', k: '3UA' },
+      { p: 'capitaux.abattFixeDirigeant', l: 'Abattement fixe demandé (500 000 € au plus)', t: 'm', k: '3VA' },
+      { p: 'capitaux.abattRenforce', l: 'Ou abattement renforcé (option barème)', t: 'm', k: '3SL' }
+    ]},
+    { t: 'sub', l: 'Actions gratuites et BSPCE', i: 'rocket', d: 'Gain d\'acquisition des actions gratuites (plans après 2018) jusqu\'à 300 000 €, avant abattement : la part au-delà se saisit dans la fiche du déclarant. BSPCE : gains de cession selon l\'ancienneté dans la société.', f: [
+      { p: 'capitaux.agaGain', l: 'Actions gratuites, gain jusqu\'à 300 000 € (1TZ, 1WZ)', t: 'm' },
+      { p: 'capitaux.bspce', l: 'BSPCE, gain de cession', t: 'm', k: '3TJ' },
+      { p: 'capitaux.bspce19', l: 'BSPCE, gain d\'exercice (3 ans ou plus dans la société)', t: 'm', k: '3SJ' },
+      { p: 'capitaux.bspce30', l: 'BSPCE, gain d\'exercice (moins de 3 ans)', t: 'm', k: '3SK' },
+      { p: 'capitaux.bspceExercice', l: 'BSPCE attribués depuis 2025, gain d\'exercice taxé au forfait', t: 'm', k: '3PC' }
+    ]}
   ]},
-  { h: 'Assurance-vie', i: 'shield', f: [
-    { p: 'capitaux.assuranceVie', l: 'Produits d\'un contrat de plus de 8 ans', t: 'm' },
-    { p: 'capitaux.assuranceVieApres2017Plus150k', l: 'Versements après le 27/09/2017 au-delà de 150 000 €', t: 'c' }
+  { h: 'Assurance-vie', i: 'shield', d: 'Produits des rachats. Abattement de 4 600 € (9 200 € en couple) pour les contrats de plus de 8 ans.', f: [
+    { p: 'capitaux.assuranceVie', l: 'Plus de 8 ans, primes depuis le 27/09/2017, jusqu\'à 150 000 €', t: 'm', k: '2VV' },
+    { p: 'capitaux.avSup150k', l: 'Plus de 8 ans, primes depuis le 27/09/2017, au-delà de 150 000 €', t: 'm', k: '2WW' },
+    { p: 'capitaux.avAvant2017', l: 'Plus de 8 ans, primes avant le 27/09/2017', t: 'm', k: '2CH' },
+    { t: 'sub', l: 'Autres cas d\'assurance-vie', i: 'ellipsis', d: 'Contrats de moins de 8 ans, ou produits déjà taxés par l\'assureur au prélèvement libératoire.', f: [
+      { p: 'capitaux.avPl', l: 'Plus de 8 ans, déjà taxés au prélèvement libératoire', t: 'm', k: '2DH' },
+      { p: 'capitaux.avMoins8', l: 'Moins de 8 ans, primes depuis le 27/09/2017', t: 'm', k: '2ZZ' },
+      { p: 'capitaux.avMoins8Avant2017', l: 'Moins de 8 ans, primes avant le 27/09/2017', t: 'm', k: '2YY' },
+      { p: 'capitaux.avMoins8Pl', l: 'Moins de 8 ans, déjà taxés au prélèvement libératoire', t: 'm', k: '2XX' }
+    ]}
   ]},
   { h: 'Plus-value immobilière (vente d\'un bien)', i: 'house', out: 'pv-out', d: 'Impôt payé chez le notaire le jour de la vente, à part de l\'avis d\'impôt. Le montant imposable s\'ajoute seulement au revenu fiscal de référence.', f: [
     { p: 'pvImmo.residencePrincipale', l: 'C\'est ma résidence principale (exonérée)', t: 'c' },

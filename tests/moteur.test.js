@@ -607,3 +607,102 @@ test('gérant art. 62 : prélevé par acompte, pas par retenue de la société',
   assert.ok(p.etapes.some(e => /Acompte d'impôt/.test(e.libelle)));
   assert.ok(!p.etapes.some(e => /Retenue à la source/.test(e.libelle)));
 });
+
+// PER des indépendants (6OS) : 10 % du bénéfice + 15 % entre 1 et 8 PASS, minimum 10 % du PASS
+test('PER TNS : gérant à 100 000 €, plafond 10 % + 15 % au-delà du PASS', () => {
+  const d = M.dossierVide('2025'); d.revenus.d1.gerant = 100000; d.revenus.d1.perTns = 50000;
+  const r = M.calculer(d);
+  const plaf = 0.1 * 100000 + 0.15 * (100000 - 47100); // 17 935
+  proche(r.rni, (100000 - plaf) * 0.9, 1, 'gérant après PER puis 10 %');
+  assert.ok(r.alertes.some(a => /6NS/.test(a.texte)), 'excédent signalé');
+});
+
+test('PER TNS : minimum de 10 % du PASS, BNC contrôlé', () => {
+  const d = M.dossierVide('2025'); d.revenus.d1.bncControle = 20000; d.revenus.d1.perTns = 6000;
+  const r = M.calculer(d);
+  proche(r.rni, 20000 - 4710, 1);
+});
+
+test('PER TNS : ignoré sans gérant ni BNC contrôlé', () => {
+  const d = M.dossierVide('2025'); d.revenus.d1.salaires = 30000; d.revenus.d1.perTns = 3000;
+  const a = M.calculer(d), b = M.dossierVide('2025'); b.revenus.d1.salaires = 30000;
+  assert.equal(a.impot.net, M.calculer(b).impot.net);
+  assert.ok(a.alertes.some(x => /6NS/.test(x.texte)));
+});
+
+// Sortie de PER en capital
+test('PER sortie en capital : versements au barème sans 10 %, gains au PFU, hors prélèvement à la source', () => {
+  const d = M.dossierVide('2025'); d.revenus.d1.salaires = 30000; d.revenus.d1.perCapital = 10000; d.capitaux.perProduits = 2000;
+  const r = M.calculer(d);
+  proche(r.rni, 27000 + 10000, 1);
+  proche(r.impot.pfu, 256, 0.5);
+  proche(r.ps.lignes.find(l => /PER/.test(l.libelle)).montant, 344, 0.5);
+  assert.equal(r.pasBase.horsPas, 10000);
+});
+
+// Assurance-vie
+test('assurance-vie : abattement imputé sur 2CH d\'abord, puis 2VV à 7,5 %', () => {
+  const d = M.dossierVide('2025'); d.capitaux.avAvant2017 = 3000; d.capitaux.assuranceVie = 5000;
+  const r = M.calculer(d);
+  // 4 600 : 3 000 sur 2CH (barème 0), 1 600 sur 2VV, reste 3 400 à 7,5 %
+  proche(r.impot.impositionsForfaitaires, 255, 0.5);
+  proche(r.revenus.capitauxBareme, 0, 0.5);
+});
+
+test('assurance-vie : 2WW à 12,8 %, 2DH rend un crédit de 7,5 % de l\'abattement', () => {
+  const d = M.dossierVide('2025'); d.foyer.situation = 'marie';
+  d.revenus.d1.salaires = 60000; d.capitaux.avPl = 4000; d.capitaux.avSup150k = 10000;
+  const r = M.calculer(d);
+  // abattement couple 9 200 : 4 000 sur 2DH (crédit 300), 5 200 sur 2WW, reste 4 800 × 12,8 % = 614,40
+  proche(r.impot.impositionsForfaitaires, 614.4, 0.5);
+  assert.ok(r.etapes.some(e => /2DH/.test(e.libelle) && Math.abs(e.valeur + 300) < 0.5));
+});
+
+test('assurance-vie : ancienne case à cocher « au-delà de 150 000 € » reprise en 2WW', () => {
+  const r = M.calculer({ annee: '2025', capitaux: { assuranceVie: 10000, assuranceVieApres2017Plus150k: true } });
+  proche(r.impot.impositionsForfaitaires, (10000 - 4600) * 0.128, 0.5);
+});
+
+// Plus-values
+test('plus-values : moins-values antérieures imputées avant le PFU', () => {
+  const d = M.dossierVide('2025'); d.capitaux.plusValues = 10000; d.capitaux.moinsValues = 4000;
+  const r = M.calculer(d);
+  proche(r.impot.pfu, 768, 0.5);
+  proche(r.ps.lignes.find(l => /Plus-values/.test(l.libelle)).base, 6000, 0.5);
+});
+
+test('plus-values : abattement fixe du dirigeant (3VA) plafonné à 500 000 €, gardé dans le RFR', () => {
+  const d = M.dossierVide('2025'); d.capitaux.pvDirigeant = 700000; d.capitaux.abattFixeDirigeant = 600000;
+  const r = M.calculer(d);
+  proche(r.impot.pfu, 200000 * 0.128, 0.5);
+  assert.ok(r.rfr >= 700000);
+  proche(r.ps.lignes.find(l => /Plus-values/.test(l.libelle)).base, 700000, 0.5);
+});
+
+test('plus-values : 3SL ignoré s\'il est cumulé avec 3VA', () => {
+  const d = M.dossierVide('2025'); d.capitaux.optionBareme = true;
+  d.capitaux.pvDirigeant = 600000; d.capitaux.abattFixeDirigeant = 500000; d.capitaux.abattRenforce = 50000;
+  const r = M.calculer(d);
+  proche(r.revenus.capitauxBareme, 100000, 0.5);
+  assert.ok(r.alertes.some(a => /ne se cumule pas/.test(a.texte)));
+});
+
+// Actions gratuites
+test('actions gratuites : 50 % jusqu\'à 300 000 €, au-delà imposé comme un salaire', () => {
+  const d = M.dossierVide('2025'); d.capitaux.agaGain = 100000; d.revenus.d1.agaSup300k = 20000;
+  const r = M.calculer(d);
+  proche(r.rni, 50000 + 18000, 1);
+  const pl = r.ps.lignes;
+  proche(pl.find(l => /jusqu'à 300 000/.test(l.libelle)).montant, 18600, 1); // 18,6 % comme les plus-values
+  proche(pl.find(l => /contribution salariale/.test(l.libelle)).montant, 2000, 0.5);
+  proche(r.pasBase.horsPas, 68000, 1);
+  assert.equal(r.pasBase.membres.d1.ras, 0);
+});
+
+// BSPCE
+test('BSPCE : 30 %, 19 % et 12,8 % selon la case', () => {
+  const d = M.dossierVide('2025'); d.capitaux.bspce30 = 10000; d.capitaux.bspce19 = 10000; d.capitaux.bspce = 10000;
+  const r = M.calculer(d);
+  proche(r.impot.impositionsForfaitaires, 3000 + 1900 + 1280, 0.5);
+  assert.ok(r.rfr >= 30000);
+});

@@ -49,7 +49,10 @@
     fraisReelsOption: false, fraisReels: 0, apprenti: false, etudiant: false,
     // Activité indépendante, par déclarant (2042-C-PRO, une colonne par personne)
     microBicVente: 0, microBicServices: 0, microBnc: 0, microBncNonPro: 0, bncControle: 0, versementLiberatoire: false,
-    bncDeficit: 0 // déficit BNC professionnel de l'année (déclaration contrôlée), imputé sur le revenu global
+    bncDeficit: 0, // déficit BNC professionnel de l'année (déclaration contrôlée), imputé sur le revenu global
+    perTns: 0, // versements PER déduits du bénéfice des indépendants (gérant art. 62 ou BNC contrôlé), cases 6OS, 6OT, 6OU
+    perCapital: 0, // sortie de PER en capital, part des versements déduits (1AI à 1DI), au barème sans abattement de 10 %
+    agaSup300k: 0 // gain d'acquisition d'actions gratuites au-delà de 300 000 € (1TT, 1UT), imposé comme un salaire
   });
   // Anciennes sauvegardes : micro-entreprise au niveau du foyer, rattachée au déclarant 1
   const MICRO_ANCIENS = ['microBicVente', 'microBicServices', 'microBnc', 'versementLiberatoire'];
@@ -80,7 +83,28 @@
       charges: { plafondPer1: null, plafondPer2: null, perReport1: false, perReport2: false, deficitsGlobauxAnterieurs: 0, emploiDomicile1reAnnee: false, emploiDomicileInvalidite: false, perMutualisation: false },
       capitaux: {
         dividendes: 0, interets: 0, acompte2CK: 0, csgDeductible: 0, optionBareme: false,
-        plusValues: 0, abattementDureeDetention: 0, crypto: 0, assuranceVie: 0, assuranceVieApres2017Plus150k: false
+        plusValues: 0, // 3VG, plus-values de cession de titres avant abattement
+        abattementDureeDetention: 0, // 3SG, titres acquis avant 2018, seulement avec l'option barème
+        moinsValues: 0, // moins-values des 10 années précédentes encore à imputer
+        pvDirigeant: 0, // 3UA, plus-value d'un dirigeant de PME partant à la retraite
+        abattRenforce: 0, // 3SL, abattement renforcé (PME de moins de 10 ans), seulement avec l'option barème
+        abattFixeDirigeant: 0, // 3VA, abattement fixe de 500 000 €
+        pea: 0, // 3VT, gain d'un PEA clôturé ou retiré avant 5 ans
+        crypto: 0, // 3AN
+        cryptoBareme: false, // 3CN, option pour le barème des crypto-actifs
+        assuranceVie: 0, // 2VV, produits des primes depuis 2017, contrat de 8 ans et plus, encours de 150 000 € au plus
+        avSup150k: 0, // 2WW, même chose, part au-delà de 150 000 € d'encours
+        avAvant2017: 0, // 2CH, produits des primes avant 2017, contrat de 8 ans et plus
+        avPl: 0, // 2DH, produits déjà soumis au prélèvement libératoire de 7,5 %
+        avMoins8Pl: 0, // 2XX, contrat de moins de 8 ans, primes avant 2017 avec prélèvement libératoire
+        avMoins8Avant2017: 0, // 2YY, contrat de moins de 8 ans, primes avant 2017 sans prélèvement libératoire
+        avMoins8: 0, // 2ZZ, contrat de moins de 8 ans, primes depuis 2017
+        perProduits: 0, // 2TZ, part des gains d'une sortie de PER en capital
+        agaGain: 0, // gain d'acquisition d'actions gratuites jusqu'à 300 000 € avant abattement de 50 % (1TZ et 1WZ)
+        bspce19: 0, // 3SJ, BSPCE souscrits avant 2018 ou salarié depuis moins de 3 ans
+        bspce: 0, // 3TJ, BSPCE attribués depuis 2018, salarié depuis 3 ans ou plus
+        bspce30: 0, // 3SK, BSPCE, bénéficiaire en activité depuis moins de 3 ans
+        bspceExercice: 0 // 3PC, gain d'exercice des BSPCE attribués depuis 2025, toujours à 12,8 %
       },
       // Plus-value immobilière : impôt payé chez le notaire, à part de la déclaration
       pvImmo: { prixCession: 0, fraisCession: 0, prixAcquisition: 0, fraisAcquisition: null, travaux: 0, forfaitTravaux: false, annees: 0, residencePrincipale: false },
@@ -118,6 +142,10 @@
         const v = k === 'versementLiberatoire' ? vrai(sr[k]) : pos(num(sr[k]));
         if (v && !d1[k]) d1[k] = v;
       }
+    }
+    // Ancienne case à cocher « assurance-vie au-delà de 150 000 € » : le montant passe en 2WW
+    if (src.capitaux && vrai(src.capitaux.assuranceVieApres2017Plus150k) && !base.capitaux.avSup150k) {
+      base.capitaux.avSup150k = base.capitaux.assuranceVie; base.capitaux.assuranceVie = 0;
     }
     return base;
   }
@@ -272,20 +300,39 @@
     const membresInd = couple ? ['d1', 'd2', 'pac'] : ['d1', 'pac'];
     const nomM = { d1: 'déclarant 1', d2: 'déclarant 2', pac: 'personne à charge 1', pac2: 'personne à charge 2', pac3: 'personne à charge 3' };
     const IND = ['microBicVente', 'microBicServices', 'microBnc', 'microBncNonPro', 'bncControle'];
-    if (!couple && (pos(R.d2.salaires) || pos(R.d2.gerant) || pos(R.d2.pensions) || IND.some(c => pos(R.d2[c])))) al('info', 'Revenus du déclarant 2 ignorés : la situation de famille n\'est pas « marié » ou « pacsé ».');
+    if (!couple && (pos(R.d2.salaires) || pos(R.d2.gerant) || pos(R.d2.pensions) || pos(R.d2.perTns) || pos(R.d2.perCapital) || pos(R.d2.agaSup300k) || IND.some(c => pos(R.d2[c])))) al('info', 'Revenus du déclarant 2 ignorés : la situation de famille n\'est pas « marié » ou « pacsé ».');
     let salNetTotal = 0, hsExo = 0, baseSyndicats = 0;
     const actPer = { d1: 0, d2: 0 };
     // Bases du prélèvement à la source, par membre : salaires avant abattement de 10 % (et nets après), pensions
     const pasM = Object.fromEntries(['d1', 'd2'].concat(PACS).map(k => [k, { sal: 0, salNet: 0, pens: 0, pensNet: 0, ind: 0, gerNet: 0 }]));
+    // PER des indépendants (6OS à 6OU) : déduit du bénéfice, gérant d'abord, puis BNC en déclaration contrôlée
+    let horsPas = 0; // revenus imposés sans prélèvement à la source (sortie de PER en capital, actions gratuites)
+    const perTnsDed = {};
+    for (const k of membresInd) {
+      const x = R[k], v = pos(x.perTns), g = pos(x.gerant), bc = pos(x.bncControle), base = g + bc;
+      perTnsDed[k] = { ger: 0, bnc: 0 };
+      if (!v) continue;
+      const codeT = { d1: '6OS', d2: '6OT', pac: '6OU' }[k];
+      if (base <= 0) { al('attention', `PER des indépendants du ${nomM[k]} ignoré : il se déduit d'une rémunération de gérant ou d'un bénéfice BNC en déclaration contrôlée. En micro-entreprise, les versements PER se déduisent du revenu global (6NS).`); continue; }
+      const b = Math.min(base, 8 * P.pass);
+      const plaf = Math.max(0.1 * P.pass, 0.1 * b + 0.15 * Math.max(0, b - P.pass));
+      const ded = Math.min(v, plaf, base);
+      perTnsDed[k].ger = Math.min(ded, g); perTnsDed[k].bnc = ded - perTnsDed[k].ger;
+      et(`PER des indépendants déduit, ${nomM[k]} (${codeT})`, r2(ded), `plafond ${eur(plaf)} : 10 % du bénéfice + 15 % entre 1 et 8 PASS (${eur(P.pass)}), au moins ${eur(0.1 * P.pass)}`);
+      if (v > ded) al('info', `PER des indépendants du ${nomM[k]} : ${eur(v - ded)} au-delà du plafond. Sur la vraie déclaration, cet excédent se déduit du revenu global dans le plafond épargne retraite (6NS), à saisir dans les niches.`);
+      al('info', 'PER des indépendants : le montant déduit en 6OS, 6OT ou 6OU réduit le plafond épargne retraite de l\'année suivante.');
+    }
     for (const k of membres) {
       const x = R[k];
       const hs = pos(x.heuresSup), hsEx = Math.min(hs, P.exon.heuresSup);
       hsExo += hsEx;
       if (hs > hsEx) al('info', `Heures sup du ${nomM[k]} : ${eur(hs - hsEx)} au-delà de ${eur(P.exon.heuresSup)} ajoutés aux salaires imposables.`);
-      const ger = pos(x.gerant);
+      const ger = Math.max(0, pos(x.gerant) - (perTnsDed[k] ? perTnsDed[k].ger : 0));
       const salSeul = pos(x.salaires) + (hs - hsEx);
+      // Actions gratuites au-delà de 300 000 € : imposées comme un salaire, sans retenue à la source (déclarants seulement)
+      const agaS = (k === 'd1' || k === 'd2') ? pos(x.agaSup300k) : 0;
       // Art. 62 : même catégorie que les salaires, un seul abattement de 10 % (ou frais réels) par personne (BOI-RSA-GER-20)
-      const sal = salSeul + ger;
+      const sal = salSeul + ger + agaS;
       let exon = 0;
       if (x.apprenti) exon += Math.min(salSeul, P.exon.apprenti);
       if (x.etudiant) exon += Math.min(salSeul - exon, P.exon.etudiant);
@@ -298,12 +345,21 @@
         abat = Math.min(salImp, Math.min(P.salaires.max, Math.max(P.salaires.min, salImp * P.salaires.taux)));
       }
       const net = salImp - abat;
-      if (sal > 0) detail.push({ libelle: (ger > 0 ? (salSeul > 0 ? 'Salaires et rémunération de gérant, ' : 'Rémunération de gérant (art. 62), ') : 'Salaires, ') + nomM[k], brut: r2(sal), abattement: r2(exon + abat), net: r2(net) });
+      if (sal > 0) {
+        const parts = [];
+        if (salSeul > 0) parts.push('salaires');
+        if (ger > 0) parts.push(salSeul > 0 || agaS > 0 ? 'rémunération de gérant' : 'rémunération de gérant (art. 62)');
+        if (agaS > 0) parts.push('actions gratuites au-delà de 300 000 €');
+        const lib = parts.join(', ').replace(/, ([^,]*)$/, ' et $1');
+        detail.push({ libelle: lib.charAt(0).toUpperCase() + lib.slice(1) + ', ' + nomM[k], brut: r2(sal), abattement: r2(exon + abat), net: r2(net) });
+      }
       if (exon > 0) et(`Salaire exonéré, ${nomM[k]}`, r2(exon), (x.apprenti ? `apprenti jusqu'à ${eur(P.exon.apprenti)}` : '') + (x.apprenti && x.etudiant ? ', ' : '') + (x.etudiant ? `job étudiant jusqu'à ${eur(P.exon.etudiant)}` : ''));
       salNetTotal += net;
       // Prélèvement à la source : salaires en retenue (avant 10 %), gérant en acompte (net après sa part de l'abattement, BOI-IR-PAS-20-10-20-40)
       const gerNet = salImp > 0 ? net * ger / salImp : 0;
-      pasM[k].sal += salImp - ger; pasM[k].salNet += net - gerNet; pasM[k].gerNet += gerNet;
+      const agaNet = salImp > 0 ? net * agaS / salImp : 0;
+      pasM[k].sal += salImp - ger - agaS; pasM[k].salNet += net - gerNet - agaNet; pasM[k].gerNet += gerNet;
+      horsPas += agaNet;
       if (k === 'd1' || k === 'd2') actPer[k] += net;
       if (!x.fraisReelsOption) baseSyndicats += salSeul;
       baseSyndicats += pos(x.pensions);
@@ -320,6 +376,15 @@
       pasM[x.k].pens += x.p; pasM[x.k].pensNet += net;
       detail.push({ libelle: 'Pensions et retraites, ' + nomM[x.k], brut: r2(x.p), abattement: r2(ab), net: r2(net) });
     });
+    // Sortie de PER en capital, part des versements déduits : barème, sans abattement de 10 %, sans prélèvements sociaux, hors prélèvement à la source
+    let perCapTotal = 0;
+    for (const k of membres) {
+      const v = pos(R[k].perCapital);
+      if (!v) continue;
+      perCapTotal += v; horsPas += v;
+      detail.push({ libelle: 'Sortie de PER en capital (versements déduits), ' + nomM[k], brut: r2(v), abattement: 0, net: r2(v) });
+    }
+    if (perCapTotal > 0) al('info', 'Sortie de PER en capital : seule la part des versements qui ont été déduits est imposable (1AI à 1DI). Pour un montant important, le système du quotient peut alléger l\'impôt : à saisir alors dans « Revenus exceptionnels ».');
     if (coefPens < 1) al('info', `Abattement de 10 % sur les pensions plafonné à ${eur(P.pensions.max)} pour le foyer.`);
     if (P.pensions.maxSiPlf && Math.min(abPensTot, P.pensions.max) > P.pensions.maxSiPlf) {
       al('attention', `Projet de loi : si l'article sur les pensions est adopté, l'abattement de 10 % serait plafonné à ${eur(P.pensions.maxSiPlf)} au lieu de ${eur(P.pensions.max)}, soit ${eur(Math.min(abPensTot, P.pensions.max) - P.pensions.maxSiPlf)} de revenu imposable en plus.`);
@@ -359,10 +424,10 @@
         if (pro) indPro[k] += net; else bncNonProNet += net;
         if (vl) indVl[k] += net;
       }
-      const bc = pos(x.bncControle);
-      if (bc) {
+      const bcBrut = pos(x.bncControle), bcPer = perTnsDed[k] ? perTnsDed[k].bnc : 0, bc = bcBrut - bcPer;
+      if (bcBrut) {
         microBareme += bc; indPro[k] += bc;
-        detail.push({ libelle: `BNC, déclaration contrôlée, ${nomM[k]}`, brut: r2(bc), abattement: 0, net: r2(bc) });
+        detail.push({ libelle: `BNC, déclaration contrôlée${bcPer ? ', après PER' : ''}, ${nomM[k]}`, brut: r2(bcBrut), abattement: r2(bcPer), net: r2(bc) });
       }
       if (x.versementLiberatoire && !['microBicVente', 'microBicServices', 'microBnc'].some(c => pos(x[c]))) al('info', `Versement libératoire coché pour le ${nomM[k]} sans chiffre d'affaires micro : sans effet.`);
     }
@@ -457,34 +522,87 @@
 
     /* ---------- 4. Revenus de capitaux ---------- */
     const c = d.capitaux, opt = c.optionBareme;
-    const div = pos(c.dividendes), intr = pos(c.interets), pv = pos(c.plusValues);
-    const sg = Math.min(pos(c.abattementDureeDetention), pv), cr = pos(c.crypto), av = pos(c.assuranceVie);
-    const avAbatt = Math.min(av, couple ? P.assuranceVie.abattCouple : P.assuranceVie.abattSeul), avNet = av - avAbatt;
-    let capBareme = 0, pfu = 0, avImpot = 0;
-    if (opt) {
-      const divNet = div * (1 - P.abattementDividendes);
-      capBareme = divNet + intr + (pv - sg) + avNet;
-      if (div) detail.push({ libelle: 'Dividendes (option barème, abattement 40 %)', brut: r2(div), abattement: r2(div - divNet), net: r2(divNet) });
-      if (intr) detail.push({ libelle: 'Intérêts (option barème)', brut: r2(intr), abattement: 0, net: r2(intr) });
-      if (pv) detail.push({ libelle: 'Plus-values mobilières (option barème)', brut: r2(pv), abattement: r2(sg), net: r2(pv - sg) });
-      if (av) detail.push({ libelle: 'Assurance-vie de plus de 8 ans (option barème)', brut: r2(av), abattement: r2(avAbatt), net: r2(avNet) });
-      if (sg > 0) al('info', 'Abattement pour durée de détention (3SG) : seulement pour les titres achetés avant le 01/01/2018, avec l\'option pour le barème.');
-    } else {
-      pfu = (div + intr + pv) * P.pfu;
-      const tauxAv = c.assuranceVieApres2017Plus150k ? P.assuranceVie.tauxSup : P.assuranceVie.taux;
-      avImpot = avNet * tauxAv;
-      if (div) detail.push({ libelle: 'Dividendes (PFU 12,8 %, hors barème)', brut: r2(div), abattement: 0, net: r2(div) });
-      if (intr) detail.push({ libelle: 'Intérêts (PFU 12,8 %, hors barème)', brut: r2(intr), abattement: 0, net: r2(intr) });
-      if (pv) detail.push({ libelle: 'Plus-values mobilières (PFU 12,8 %, hors barème)', brut: r2(pv), abattement: 0, net: r2(pv) });
-      if (av) detail.push({ libelle: `Assurance-vie de plus de 8 ans (${pct(tauxAv)}, hors barème)`, brut: r2(av), abattement: r2(avAbatt), net: r2(avNet) });
-      if (sg > 0) al('info', 'Abattement pour durée de détention (3SG) ignoré : il ne joue qu\'avec l\'option pour le barème (2OP).');
-      if (c.assuranceVieApres2017Plus150k && av) al('attention', 'Assurance-vie : le taux de 12,8 % ne vise que la part des produits liée aux primes au-delà de 150 000 € ; le simulateur l\'applique à tout le contrat (majorant).');
+    const div = pos(c.dividendes), intr = pos(c.interets);
+    // Plus-values : moins-values antérieures imputées d'abord, abattements ensuite (brochure IR, 2074)
+    const pvBrut = pos(c.plusValues), pvDirBrut = pos(c.pvDirigeant), mv = pos(c.moinsValues);
+    const mvSurPv = Math.min(mv, pvBrut), mvSurDir = Math.min(mv - mvSurPv, pvDirBrut), mvReste = mv - mvSurPv - mvSurDir;
+    const pv = pvBrut - mvSurPv, pvDir = pvDirBrut - mvSurDir;
+    const afd = Math.min(pos(c.abattFixeDirigeant), P.pvDirigeantAbattFixe, pvDir);
+    const sg = opt ? Math.min(pos(c.abattementDureeDetention), pv) : 0;
+    const sl = opt && !afd ? Math.min(pos(c.abattRenforce), pvDir) : 0;
+    const pea = pos(c.pea), cr = pos(c.crypto), perProd = pos(c.perProduits);
+    // Assurance-vie : abattement imputé dans l'ordre 2CH, 2DH, 2VV, 2WW
+    const avCH = pos(c.avAvant2017), avDH = pos(c.avPl), avVV = pos(c.assuranceVie), avWW = pos(c.avSup150k);
+    const avXX = pos(c.avMoins8Pl), avYY = pos(c.avMoins8Avant2017), avZZ = pos(c.avMoins8);
+    let abRest = couple ? P.assuranceVie.abattCouple : P.assuranceVie.abattSeul;
+    const avAb = {};
+    for (const [k, v] of [['CH', avCH], ['DH', avDH], ['VV', avVV], ['WW', avWW]]) { avAb[k] = Math.min(v, abRest); abRest -= avAb[k]; }
+    const avAbatt = avAb.CH + avAb.DH + avAb.VV + avAb.WW;
+    const avTotal = avCH + avDH + avVV + avWW + avXX + avYY + avZZ;
+    // BSPCE et actions gratuites
+    const b19 = pos(c.bspce19), b30 = pos(c.bspce30), b128 = pos(c.bspce), bEx = pos(c.bspceExercice);
+    const agaG = pos(c.agaGain), agaRetenu = Math.min(agaG, P.aga.seuil), agaBar = agaRetenu * (1 - P.aga.abatt);
+    let capBareme = 0, pfuBase = 0, avImpot = 0, bspceImpot = 0, cryptoImpot = 0, rfrPlus = 0, credit2DH = 0;
+    const L = (libelle, brut, abattement) => detail.push({ libelle, brut: r2(brut), abattement: r2(abattement), net: r2(brut - abattement) });
+    const modeLib = opt ? 'option barème' : 'PFU 12,8 %, hors barème';
+    const auChoix = (lib, brut, ab) => { // PFU, ou barème avec l'option 2OP
+      if (!brut) return;
+      if (opt) capBareme += brut - ab; else { pfuBase += brut - ab; rfrPlus += brut - ab; }
+      rfrPlus += ab;
+      L(`${lib} (${modeLib})`, brut, ab);
+    };
+    if (opt && div) { const ab = div * P.abattementDividendes; capBareme += div - ab; rfrPlus += ab; L('Dividendes (option barème, abattement 40 %)', div, ab); }
+    else if (div) { pfuBase += div; rfrPlus += div; L('Dividendes (PFU 12,8 %, hors barème)', div, 0); }
+    auChoix('Intérêts', intr, 0);
+    auChoix('Plus-values de cession de titres', pv, sg);
+    auChoix('Plus-value du dirigeant partant à la retraite', pvDir, afd + sl);
+    auChoix('Gain de PEA clôturé avant 5 ans', pea, 0);
+    auChoix('Assurance-vie de moins de 8 ans, primes depuis 2017', avZZ, 0);
+    auChoix('Sortie de PER en capital, part des gains', perProd, 0);
+    auChoix('BSPCE, gain de cession', b128, 0);
+    if (mv) {
+      et('Moins-values antérieures imputées', r2(mvSurPv + mvSurDir), 'sur les plus-values de l\'année, avant abattements');
+      if (mvReste > 0) al('info', `Moins-values : ${eur(mvReste)} restent reportables sur les plus-values des années suivantes (10 ans au plus).`);
+      al('info', 'Moins-values : sur la vraie déclaration, la 2074 fait l\'imputation et la ligne 3VG reçoit la plus-value nette.');
     }
-    const cryptoImpot = cr * P.pfu;
+    if (pos(c.abattementDureeDetention) && !opt) al('info', 'Abattement pour durée de détention (3SG) ignoré : il ne joue qu\'avec l\'option pour le barème (2OP), pour des titres achetés avant 2018.');
+    else if (sg > 0) al('info', 'Abattement pour durée de détention (3SG) : seulement pour les titres achetés avant le 01/01/2018, avec l\'option pour le barème.');
+    if (pos(c.abattRenforce) && !opt) al('info', 'Abattement renforcé (3SL) ignoré : il ne joue qu\'avec l\'option pour le barème (2OP).');
+    if (pos(c.abattRenforce) && opt && afd) al('attention', 'Abattement renforcé (3SL) ignoré : il ne se cumule pas avec l\'abattement fixe de 500 000 € (3VA). Garde celui qui est le plus avantageux.');
+    if (pos(c.abattFixeDirigeant) > P.pvDirigeantAbattFixe) al('info', `Abattement fixe du dirigeant limité à ${eur(P.pvDirigeantAbattFixe)} (600 000 € pour une cession à de jeunes agriculteurs, non simulé).`);
+    if (pvDirBrut && !pos(c.abattFixeDirigeant) && !pos(c.abattRenforce)) al('info', 'Plus-value du dirigeant (3UA) sans abattement saisi : l\'abattement fixe de 500 000 € (3VA) se demande sur la 2074-DIR.');
+    if (pea) al('info', 'PEA : les prélèvements sociaux sont déjà retenus par la banque à la clôture ; ils sont affichés ici pour information.');
+    // Assurance-vie de 8 ans et plus
+    if (avCH) { const n = avCH - avAb.CH; capBareme += n; rfrPlus += avAb.CH; L('Assurance-vie de 8 ans et plus, primes avant 2017 (barème)', avCH, avAb.CH); }
+    if (avDH) { credit2DH = avAb.DH * P.assuranceVie.taux; rfrPlus += avDH; L('Assurance-vie, déjà soumise au prélèvement libératoire de 7,5 %', avDH, avAb.DH); }
+    for (const [k, v, lib, taux] of [['VV', avVV, 'encours de 150 000 € au plus', P.assuranceVie.taux], ['WW', avWW, 'part au-delà de 150 000 €', P.assuranceVie.tauxSup]]) {
+      if (!v) continue;
+      const n = v - avAb[k];
+      if (opt) { capBareme += n; rfrPlus += avAb[k]; L(`Assurance-vie de 8 ans et plus, ${lib} (option barème)`, v, avAb[k]); }
+      else { avImpot += n * taux; rfrPlus += v; L(`Assurance-vie de 8 ans et plus, ${lib} (${pct(taux)}, hors barème)`, v, avAb[k]); }
+    }
+    if (avYY) { capBareme += avYY; L('Assurance-vie de moins de 8 ans, primes avant 2017 (barème)', avYY, 0); }
+    if (avXX) { rfrPlus += avXX; L('Assurance-vie de moins de 8 ans, déjà soumise au prélèvement libératoire', avXX, avXX); }
+    if (avTotal) al('info', `Assurance-vie : abattement de ${eur(couple ? P.assuranceVie.abattCouple : P.assuranceVie.abattSeul)} par an sur les contrats de 8 ans et plus, imputé d'abord sur 2CH, puis 2DH, 2VV et 2WW. Les prélèvements sociaux sont en général déjà retenus par l'assureur.`);
+    if (credit2DH) al('info', `Assurance-vie 2DH : le prélèvement libératoire déjà payé sur la part couverte par l'abattement est rendu par un crédit d'impôt de ${eur(credit2DH)}.`);
+    // BSPCE à taux propres
+    if (b19) { bspceImpot += b19 * P.bspce.taux19; rfrPlus += b19; L('BSPCE, gain à 19 % (3SJ)', b19, 0); }
+    if (b30) { bspceImpot += b30 * P.bspce.taux30; rfrPlus += b30; L('BSPCE, gain à 30 % (3SK)', b30, 0); }
+    if (bEx) { pfuBase += bEx; rfrPlus += bEx; L('BSPCE, gain d\'exercice (3PC, 12,8 %)', bEx, 0); }
+    // Actions gratuites jusqu'à 300 000 € : barème après abattement de 50 %, hors prélèvement à la source
+    if (agaG) {
+      L('Actions gratuites, gain d\'acquisition (abattement de 50 %, barème)', agaRetenu, agaRetenu - agaBar);
+      rfrPlus += agaRetenu - agaBar; horsPas += agaBar;
+      if (agaG > P.aga.seuil) al('attention', `Actions gratuites : seuls ${eur(P.aga.seuil)} profitent de l'abattement de 50 %. Saisis le reste (${eur(agaG - P.aga.seuil)}) dans « Actions gratuites au-delà de 300 000 € » du déclarant concerné.`);
+      al('info', 'Actions gratuites : la contribution salariale de 10 % sur la part jusqu\'à 300 000 € et l\'abattement des dirigeants partant à la retraite (1VZ) ne sont pas simulés.');
+    }
+    // Crypto-actifs : 12,8 %, ou barème avec l'option 3CN
     if (cr) {
-      detail.push({ libelle: 'Plus-values sur crypto-actifs (12,8 %, hors barème)', brut: r2(cr), abattement: 0, net: r2(cr) });
-      al('info', `Crypto-actifs : exonération si le total des cessions de l'année ne dépasse pas ${eur(P.cryptoSeuilCessions)}. L'option pour le barème des cryptos (3CN) est distincte de 2OP et n'est pas simulée.`);
+      if (c.cryptoBareme) { capBareme += cr; L('Plus-values sur crypto-actifs (option barème 3CN)', cr, 0); }
+      else { cryptoImpot = cr * P.pfu; rfrPlus += cr; L('Plus-values sur crypto-actifs (12,8 %, hors barème)', cr, 0); }
+      al('info', `Crypto-actifs : exonération si le total des cessions de l'année ne dépasse pas ${eur(P.cryptoSeuilCessions)}. L'option pour le barème des cryptos (3CN) est distincte de 2OP.`);
     }
+    const pfu = pfuBase * P.pfu;
     let csgDed = 0;
     if (opt) {
       const baseCsg = pos(c.csgDeductible) || (div + intr);
@@ -493,7 +611,7 @@
     if (an === '2025' && (div || intr)) al('attention', 'Prélèvements sociaux 2025 : 17,2 % sur dividendes et intérêts (prélevés à la source en 2025), 18,6 % sur plus-values et crypto. Les fichiers 03 et 04 du cours indiquent 18,6 % sur dividendes et intérêts dès 2025.');
 
     /* ---------- 5. Revenu brut global ---------- */
-    let rbg = salNetTotal + pensNetTotal + microBareme + foncierNet + capBareme - deficitFoncierGlobal - defBncPro;
+    let rbg = salNetTotal + pensNetTotal + perCapTotal + microBareme + foncierNet + capBareme + agaBar - deficitFoncierGlobal - defBncPro;
     et('Revenu brut global', r2(rbg), 'salaires et pensions nets + indépendants et meublés + foncier + capitaux au barème - déficits');
     if (rbg < 0) { al('attention', `Déficit global de ${eur(-rbg)} : reportable sur le revenu global des 6 années suivantes.`); rbg = 0; }
 
@@ -854,16 +972,17 @@
     const apresReductions = apresDecote - reductions;
 
     /* ---------- 12. Impositions forfaitaires, CEHR, CDHR ---------- */
-    const forfaitaires = pfu + avImpot + cryptoImpot + vlImpot;
-    if (pfu) et('Prélèvement forfaitaire unique 12,8 %', r2(pfu), 'dividendes, intérêts et plus-values');
+    const forfaitaires = pfu + avImpot + bspceImpot + cryptoImpot + vlImpot;
+    if (pfu) et('Prélèvement forfaitaire unique 12,8 %', r2(pfu), 'dividendes, intérêts, plus-values et gains au taux forfaitaire');
     if (avImpot) et('Assurance-vie, prélèvement forfaitaire', r2(avImpot), `après abattement de ${eur(avAbatt)}`);
     if (cryptoImpot) et('Crypto-actifs, 12,8 %', r2(cryptoImpot), '');
+    if (bspceImpot) et('BSPCE, taux de 19 % ou 30 %', r2(bspceImpot), '');
     if (vlImpot) et('Versement libératoire micro-entreprise', r2(vlImpot), 'déjà payé avec l\'URSSAF');
 
     const perDeduit = (deductions.per1 || 0) + (deductions.per2 || 0);
     const pvi = plusValueImmo(d.pvImmo, an);
     const pviRfr = pvi && !pvi.exoneree ? pvi.baseIR : 0;
-    const rfr = Math.max(0, Math.round(rni + exc + perDeduit + vlNet + hsExo + (opt ? (div * P.abattementDividendes + sg) : (div + intr + pv + avNet)) + cr + pviRfr));
+    const rfr = Math.max(0, Math.round(rni + exc + perDeduit + vlNet + hsExo + rfrPlus + pviRfr));
     et('Revenu fiscal de référence (approché)', rfr, 'revenu imposable + revenus exceptionnels + PER déduits + revenus au prélèvement forfaitaire + exonérations' + (pviRfr ? ' + plus-value immobilière' : ''));
     al('info', 'Revenu fiscal de référence approché : certaines corrections (abattements particuliers, revenus exonérés rares) ne sont pas simulées.');
 
@@ -886,11 +1005,12 @@
     }
 
     /* ---------- 13. Crédits, recouvrement ---------- */
-    const ck = pos(c.acompte2CK);
+    const ck = pos(c.acompte2CK) + credit2DH;
     const credNiches = somme(cre.map(x => x.impute));
     const credits = ck + credNiches;
     const avantCredits = apresReductions + forfaitaires + cehr + cdhr;
-    if (ck) et('Crédit 2CK (acompte de 12,8 % déjà prélevé)', r2(-ck), 'imputé puis remboursé pour l\'excédent');
+    if (pos(c.acompte2CK)) et('Crédit 2CK (acompte de 12,8 % déjà prélevé)', r2(-pos(c.acompte2CK)), 'imputé puis remboursé pour l\'excédent');
+    if (credit2DH) et('Crédit assurance-vie 2DH (prélèvement libératoire rendu)', r2(-credit2DH), '7,5 % de l\'abattement imputé sur 2DH');
     cre.filter(x => x.impute > 0).forEach(x => et('Crédit : ' + x.nom, r2(-x.impute), 'remboursable'));
     // part remboursée : 2CK d'abord imputé, puis les crédits dans l'ordre de la liste
     let dispoImp = Math.max(0, avantCredits) - ck;
@@ -911,12 +1031,18 @@
     /* ---------- 14. Prélèvements sociaux ---------- */
     const ps = P.ps;
     const psLignes = [
-      ['Dividendes', div, ps.dividendes], ['Intérêts', intr, ps.interets], ['Plus-values mobilières', pv, ps.plusValues],
-      ['Crypto-actifs', cr, ps.crypto], ['Assurance-vie', av, ps.assuranceVie], ['Revenus fonciers', foncierNet, ps.foncier], ['Meublés', meubleNet, ps.meuble],
+      ['Dividendes', div, ps.dividendes], ['Intérêts', intr, ps.interets], ['Plus-values mobilières', pv + pvDir, ps.plusValues],
+      ['PEA (retenus par la banque)', pea, ps.plusValues],
+      ['Crypto-actifs', cr, ps.crypto], ['Assurance-vie', avTotal, ps.assuranceVie], ['Sortie de PER, part des gains', perProd, ps.interets],
+      ['Actions gratuites jusqu\'à 300 000 €', agaRetenu, ps.plusValues], ['BSPCE', b19 + b30 + b128 + bEx, ps.plusValues],
+      ['Revenus fonciers', foncierNet, ps.foncier], ['Meublés', meubleNet, ps.meuble],
       ['BNC non professionnels', bncNonProNet, ps.bncNonPro]
-    ].filter(l => l[1] > 0).map(([libelle, base, taux]) => ({ libelle, base: r2(base), taux, montant: r2(base * taux) }));
+    ].concat(membres.filter(k => k === 'd1' || k === 'd2').flatMap(k => {
+      const g = pos(R[k].agaSup300k);
+      return g ? [[`Actions gratuites au-delà de 300 000 €, ${nomM[k]} (prélèvements d'activité)`, g, P.aga.psActivite], [`Actions gratuites au-delà de 300 000 €, ${nomM[k]} (contribution salariale)`, g, P.aga.contribSalariale]] : [];
+    })).filter(l => l[1] > 0).map(([libelle, base, taux]) => ({ libelle, base: r2(base), taux, montant: r2(base * taux) }));
     const psTotal = r2(somme(psLignes.map(l => l.montant)));
-    const csgDeductibleAnSuivant = r2(P.csgDeductible * (foncierNet + meubleNet + bncNonProNet + (opt ? pv : 0)));
+    const csgDeductibleAnSuivant = r2(P.csgDeductible * (foncierNet + meubleNet + bncNonProNet + (opt ? pv + pvDir : 0)));
     if (psTotal) et('Prélèvements sociaux', psTotal, psLignes.map(l => `${l.libelle} ${pct(l.taux)}`).join(', '));
     if (csgDeductibleAnSuivant) al('info', `CSG déductible l'an prochain : ${eur(csgDeductibleAnSuivant)} (6,8 % des revenus du patrimoine imposés au barème).`);
 
@@ -964,7 +1090,7 @@
           return [k, { ras: r2(s('sal') + s('pens')), net: r2(s('salNet') + s('pensNet')), independants: r2(Math.max(0, indPro[k] - indVl[k]) + s('gerNet')) }];
         })),
         foncier: r2(foncierNet - deficitFoncierGlobal), meubles: r2(meubleNet), bncNonPro: r2(bncNonProNet),
-        capitauxBareme: r2(capBareme), versementLiberatoire: r2(vlNet), vlImpot: r2(vlImpot), exceptionnels: r2(exc)
+        capitauxBareme: r2(capBareme), horsPas: r2(horsPas), versementLiberatoire: r2(vlNet), vlImpot: r2(vlImpot), exceptionnels: r2(exc)
       }
     };
   }
@@ -990,7 +1116,7 @@
     }
     // Option barème ou PFU
     const c = d.capitaux;
-    if (pos(c.dividendes) + pos(c.interets) + pos(c.plusValues) + pos(c.assuranceVie) > 0) {
+    if (['dividendes', 'interets', 'plusValues', 'pvDirigeant', 'pea', 'assuranceVie', 'avSup150k', 'avMoins8', 'perProduits', 'bspce'].some(k => pos(c[k]) > 0)) {
       const r = essai(x => { x.capitaux.optionBareme = !x.capitaux.optionBareme; });
       const g = (base.impot.net + base.ps.total) - (r.impot.net + r.ps.total);
       if (g > 10) out.push({
@@ -1123,7 +1249,7 @@
     const fo = Math.max(0, pb.foncier), me = Math.max(0, pb.meubles), bn = Math.max(0, pb.bncNonPro);
     const communsCat = fo + me + bn;
     const netPAS = somme(['d1', 'd2', 'pac'].map(k => M[k].net + M[k].independants)) + communsCat;
-    const totalNet = netPAS + Math.max(0, pb.capitauxBareme);
+    const totalNet = netPAS + Math.max(0, pb.capitauxBareme) + Math.max(0, pb.horsPas || 0);
     const partPAS = totalNet > 0 ? Math.min(1, Math.max(0, netPAS / totalNet)) : 0;
     const irPAS = irBase * partPAS;
     const baseK = k => M[k].ras + M[k].independants;
@@ -1131,7 +1257,7 @@
     const tauxBrut = denom > 0 ? irPAS / denom : 0;
     const taux = arr(tauxBrut);
     et('Impôt du foyer avant réductions et crédits', r2(irBase), pb.exceptionnels > 0 ? 'hors revenus exceptionnels' : 'après décote');
-    if (partPAS < 1) et('Part de cet impôt due aux revenus prélevés', r2(irPAS), `${pct(partPAS)} des revenus nets (revenus du capital au barème exclus)`);
+    if (partPAS < 1) et('Part de cet impôt due aux revenus prélevés', r2(irPAS), `${pct(partPAS)} des revenus nets (revenus du capital au barème et revenus hors prélèvement exclus)`);
     et('Revenus soumis au prélèvement', r2(denom), 'salaires et pensions imposables avant 10 %, bénéfices, gérants après 10 %, foncier, meublés');
     et('Taux du foyer', taux, `${eur(irPAS)} / ${eur(denom)}, arrondi au dixième`);
 
@@ -1201,6 +1327,7 @@
     if (acomptePS) al('info', 'Les prélèvements sociaux sur les revenus fonciers, les meublés et les BNC non professionnels sont aussi payés par acomptes mensuels.');
     if (pb.versementLiberatoire > 0) al('info', 'Versement libératoire : ces revenus ne sont pas dans le prélèvement à la source, l\'impôt est déjà payé avec tes cotisations URSSAF.');
     if (pb.exceptionnels > 0) al('info', 'Revenus exceptionnels : exclus du taux, ils sont réglés avec le solde de l\'année suivante.');
+    if (pos(pb.horsPas) > 0) al('info', 'Sortie de PER en capital et actions gratuites : pas de prélèvement à la source sur ces revenus, l\'impôt correspondant arrive avec le solde de l\'année suivante.');
     if (pos(pb.capitauxBareme) > 0) al('info', 'Revenus du capital : pas de prélèvement à la source, la banque retient déjà l\'acompte de 12,8 % (case 2CK).');
     const rfrPart = r.parts.total > 0 ? r.rfr / r.parts.total : 0;
     if (taux === 0 && PP.seuilTauxNul && rfrPart < PP.seuilTauxNul) al('info', `Taux nul : si tu n'as pas été imposé les deux dernières années et que ton revenu fiscal de référence par part reste sous ${eur(PP.seuilTauxNul)}, ton employeur n'applique pas la grille par défaut (seuil à vérifier).`);
